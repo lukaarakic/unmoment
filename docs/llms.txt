@@ -1,0 +1,14 @@
+# unmoment
+
+> Open source codemod (MIT) that moves JavaScript and TypeScript code from Moment.js to the Temporal API. It changes only what it can prove safe, and leaves a `TODO(unmoment)` comment on the rest.
+
+- Not on npm yet. It is run from its source with Node.js 22 or newer.
+- On 1,729 Moment calls in 24 random open source projects, 82% became Temporal dates and 92% no longer needed Moment.
+- Reads JavaScript, TypeScript, JSX, and the scripts in Vue and Svelte files.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/lukaarakic/unmoment/main/README.md): install steps, options, what gets converted, limits, speed
+- [Runtime](https://raw.githubusercontent.com/lukaarakic/unmoment/main/packages/runtime/README.md): the functions that converted code calls
+- [Contributing](https://raw.githubusercontent.com/lukaarakic/unmoment/main/CONTRIBUTING.md): how to add a conversion
+- [Website](https://lukaarakic.github.io/unmoment/): an editor that converts pasted code
