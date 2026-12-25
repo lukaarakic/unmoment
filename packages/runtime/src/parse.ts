@@ -319,6 +319,16 @@ function read(token: string, text: string, state: State, strict: boolean): void 
 }
 
 function literal(token: string): RegExp {
+  let pattern = literals.get(token);
+  if (!pattern) {
+    if (literals.size > 500) literals.clear();
+    literals.set(token, (pattern = newLiteral(token)));
+  }
+  return pattern;
+}
+const literals = new Map<string, RegExp>();
+
+function newLiteral(token: string): RegExp {
   const text = token
     .replace('\\', '')
     .replace(/\\(\[)|\\(\])|\[([^\]\[]*)\]|\\(.)/g, (_, a, b, c, d) => a || b || c || d);

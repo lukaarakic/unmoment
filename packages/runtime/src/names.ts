@@ -49,15 +49,23 @@ function expand(format: string): string {
 }
 
 const cache = new Map<string, string[]>();
+/** Formats that mean the same in every language. */
+const withoutLong = new Map<string, string[]>();
 
 /** Splits a format such as `MMM D [at] HH:mm` into its tokens. */
 export function tokensOf(format: string): string[] {
+  const ready = withoutLong.get(format);
+  if (ready) return ready;
   const expanded = expand(format);
   let tokens = cache.get(expanded);
   if (!tokens) {
     tokens = expanded.match(TOKEN) ?? [];
     if (cache.size > 500) cache.clear();
     cache.set(expanded, tokens);
+  }
+  if (format.search(LONG) < 0) {
+    if (withoutLong.size > 500) withoutLong.clear();
+    withoutLong.set(format, tokens);
   }
   return tokens;
 }

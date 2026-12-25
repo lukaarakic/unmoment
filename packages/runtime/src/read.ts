@@ -1,6 +1,6 @@
 import { newFlags, parseArray, parseFormat, parseObject, parseText, offsetFromText, type ISO_8601, type RFC_2822, type Parsed, type Reader } from './parse.js';
 import { language, settings } from './language.js';
-import { UTC, fromMs, fromWallClock, isZone, localZone, offsetZone, systemZone, type Zoned } from './temporal.js';
+import { UTC, fromMs, fromWallClock, inRange, isZone, localZone, offsetZone, systemZone, type Zoned } from './temporal.js';
 
 export type Format = string | typeof ISO_8601 | typeof RFC_2822;
 
@@ -61,6 +61,19 @@ export function readValue(input: unknown, zone?: string, formats?: Format | Form
   }
 }
 
+const COMMON = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{3}))?)?(?:(Z)|([+-])(0\d|1[0-4]):([0-5]\d))?)?$/;
+
+/** Reads the way most dates are written, such as `2024-01-31T10:00:00.000Z`, without the full parser. Null for anything else. */
+function commonDate(text: string, zone: string): Zoned | null {
+  const found = COMMON.exec(text);
+  if (!found) return null;
+  const [year, month, day, h, m, s, ms] = [+found[1], +found[2] - 1, +found[3], +(found[4] ?? 0), +(found[5] ?? 0), +(found[6] ?? 0), +(found[7] ?? 0)];
+  if (year < 100 || !inRange(year, month, day, h, m, s, ms)) return null;
+  if (!found[8] && !found[9]) return fromWallClock(zone, year, month, day, h, m, s, ms);
+  const offset = found[8] ? 0 : (+found[10] * 60 + +found[11]) * (found[9] === '-' ? -1 : 1);
+  return fromMs(Date.UTC(year, month, day, h, m, s, ms) - offset * 60_000, zone);
+}
+
 /**
  * Reads a value the way `moment(value)` does: a date, a timestamp in milliseconds, a string, an array, an object,
  * or a Moment object. `undefined` is now. Gives null where Moment gives an invalid date.
@@ -71,6 +84,10 @@ export function toZoned(input?: undefined, zone?: string): Zoned;
 export function toZoned(input: unknown, zone?: string): Zoned | null;
 export function toZoned(input?: unknown, zone?: string): Zoned | null {
   const target = zoneId(zone);
+  if (typeof input === 'string') {
+    const common = commonDate(language().preparse(input), target ?? localZone());
+    if (common) return common;
+  }
   const value = readValue(input, target);
   return fromMs(value.ms, target ?? value.zone ?? localZone());
 }

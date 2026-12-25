@@ -1,5 +1,6 @@
 import type { Temporal as T } from 'temporal-spec';
 import { settings, shared } from './language.js';
+import { daysInMonth } from './weeks.js';
 
 /** A date and time in a time zone. `null` stands for what Moment calls an invalid date. */
 export type Zoned = T.ZonedDateTime;
@@ -25,13 +26,12 @@ export function temporal(): typeof T {
  */
 export function systemZone(): string {
   const now = Date.now();
-  const offsets = PROBES.map((probe) => probe.getTimezoneOffset()).join();
-  if (!system || system.offsets !== offsets || Math.abs(now - system.at) > 1000) {
-    system = { zone: temporal().Now.timeZoneId(), offsets, at: now };
+  if (!system || Math.abs(now - system.at) > 1000 || PROBES.some((probe, i) => probe.getTimezoneOffset() !== system!.offsets[i])) {
+    system = { zone: temporal().Now.timeZoneId(), offsets: PROBES.map((probe) => probe.getTimezoneOffset()), at: now };
   }
   return system.zone;
 }
-let system: { zone: string; offsets: string; at: number } | undefined;
+let system: { zone: string; offsets: number[]; at: number } | undefined;
 const PROBES = [0, 3e11, 8e11, 13e11, 17e11, 1715e9].map((ms) => new Date(ms));
 
 /** The time zone dates are read and shown in, unless `moment.tz.setDefault()` says otherwise. */
@@ -69,6 +69,8 @@ export function plain(year: number, month = 0, day = 1, h = 0, m = 0, s = 0, ms 
   if (![year, month, day, h, m, s, ms].every(Number.isFinite)) return null;
   try {
     const { PlainDateTime } = temporal();
+    // Nothing rolls over in most dates, and then one step is enough.
+    if (inRange(year, month, day, h, m, s, ms)) return new PlainDateTime(year, month + 1, day, h, m, s, ms);
     return new PlainDateTime(year + Math.floor(month / 12), (((month % 12) + 12) % 12) + 1, 1)
       .add({ days: Math.trunc(day) - 1 })
       .add({ hours: Math.trunc(h) })
@@ -80,6 +82,11 @@ export function plain(year: number, month = 0, day = 1, h = 0, m = 0, s = 0, ms 
   }
 }
 
+/** Whether this is a real date and time, in whole numbers. */
+export const inRange = (year: number, month: number, day: number, h: number, m: number, s: number, ms: number): boolean =>
+  [year, month, day, h, m, s, ms].every(Number.isInteger) && month >= 0 && month < 12 && day > 0 && (day < 29 || day <= daysInMonth(year, month)) &&
+  h >= 0 && h < 24 && m >= 0 && m < 60 && s >= 0 && s < 60 && ms >= 0 && ms < 1000;
+
 export function fromPlain(zone: string, value: T.PlainDateTime | null): Zoned | null {
   try {
     return value && value.toZonedDateTime(zone);
@@ -88,7 +95,6 @@ export function fromPlain(zone: string, value: T.PlainDateTime | null): Zoned | 
   }
 }
 /** Minutes ahead of UTC. Without seconds, which old dates can have, like Moment. */
-/** Minutes ahead of UTC. */
 export const offsetOf = (date: Zoned): number => Math.trunc(date.offsetNanoseconds / 6e10);
 
 /** The name of a zone that is always this many minutes ahead of UTC, such as `+05:30`. */
