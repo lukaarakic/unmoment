@@ -1,0 +1,93 @@
+{
+  "name": "unmoment-runtime",
+  "version": "0.1.0",
+  "description": "Reads, compares and prints Temporal dates exactly the way Moment.js does",
+  "keywords": [
+    "moment",
+    "temporal",
+    "date",
+    "migration",
+    "format",
+    "parse"
+  ],
+  "license": "MIT",
+  "author": "lukaarakic",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaarakic/unmoment.git",
+    "directory": "packages/runtime"
+  },
+  "sideEffects": [
+    "./dist/*/polyfilled.js",
+    "./dist/*/moment.js",
+    "./dist/*/moment-polyfilled.js",
+    "./dist/*/compat/*.js",
+    "./locale/*.js",
+    "./*.js"
+  ],
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./polyfilled": {
+      "import": "./dist/esm/polyfilled.js",
+      "require": "./dist/cjs/polyfilled.js"
+    },
+    "./moment": {
+      "import": "./dist/esm/moment.js",
+      "require": "./dist/cjs/moment.js"
+    },
+    "./moment-polyfilled": {
+      "import": "./dist/esm/moment-polyfilled.js",
+      "require": "./dist/cjs/moment-polyfilled.js"
+    },
+    "./compat": {
+      "types": "./compat.d.ts",
+      "default": "./compat.js"
+    },
+    "./compat-polyfilled": {
+      "types": "./compat-polyfilled.d.ts",
+      "default": "./compat-polyfilled.js"
+    },
+    "./locale/*": "./locale/*.js",
+    "./locales": "./locales.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "locale",
+    "*.js",
+    "*.d.ts"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "zones": "node scripts/zones.cjs",
+    "build": "tsc -p . && tsc -p . --module commonjs --moduleResolution node10 --ignoreDeprecations 6.0 --outDir dist/cjs && node scripts/mark.cjs && node scripts/locales.cjs"
+  },
+  "dependencies": {
+    "temporal-spec": "^1.0.1"
+  },
+  "devDependencies": {
+    "moment": "^2.31.0",
+    "temporal-polyfill": "^1.0.9",
+    "moment-timezone": "^0.6.6"
+  },
+  "peerDependencies": {
+    "moment": "^2.18.0",
+    "temporal-polyfill": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "moment": {
+      "optional": true
+    },
+    "temporal-polyfill": {
+      "optional": true
+    }
+  }
+}

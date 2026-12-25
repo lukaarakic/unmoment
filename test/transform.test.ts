@@ -1,0 +1,135 @@
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import jscodeshift from 'jscodeshift';
+import { applyTransform } from 'jscodeshift/src/testUtils';
+import { describe, expect, it } from 'vitest';
+import * as transform from '../src/transform';
+
+const dir = join(__dirname, 'fixtures');
+// Names that start with "plain" only use Temporal itself.
+const options: Record<string, Record<string, unknown>> = {
+  'plain-polyfill': { polyfill: true, helpers: false },
+  'plain-variables': { 'trust-types': true, helpers: false },
+  'plain-cast': { 'trust-types': true, helpers: false },
+  'plain-commonjs': { polyfill: true, helpers: false },
+  commonjs: { polyfill: true },
+};
+const optionsFor = (name: string) => options[name] ?? (name.startsWith('plain') ? { helpers: false } : {});
+
+describe('fixtures', () => {
+  for (const file of readdirSync(dir).filter((f) => f.includes('.input.'))) {
+    const name = file.split('.input.')[0];
+    const ext = file.split('.input.')[1];
+    it(name, () => {
+      const input = readFileSync(join(dir, file), 'utf8');
+      const expected = readFileSync(join(dir, `${name}.output.${ext}`), 'utf8');
+      const output = applyTransform(transform, optionsFor(name), { source: input, path: join('/nowhere', file) });
+      expect(output).toBe(expected.trim());
+      // Running it again changes nothing.
+      expect(applyTransform(transform, optionsFor(name), { source: output, path: join('/nowhere', file) })).toBe(output);
+    });
+  }
+});
+
+describe('formatting', () => {
+  it('keeps everything it does not convert exactly as written', () => {
+    const source = [
+      'const moment = require("moment")',
+      'const  odd   = { a:1,\tb : 2 }',
+      'const x = !moment().isBefore(new Date( 0 )) // why',
+      'const y = moment() /* lost? */ .unix()',
+      'const z = moment().add( 1 , "day").year()',
+      '',
+    ].join('\r\n');
+    expect(transform.default({ path: '/nowhere/x.js', source }, { jscodeshift } as any, { helpers: false })).toBe([
+      'const moment = require("moment")',
+      'const  odd   = { a:1,\tb : 2 }',
+      'const x = !(Temporal.Now.zonedDateTimeISO().epochMilliseconds < new Date( 0 ).getTime()) // why',
+      '// TODO(unmoment): a comment inside this chain would be lost.',
+      'const y = moment() /* lost? */ .unix()',
+      'const z = Temporal.Now.zonedDateTimeISO().add({ days: 1 }).year',
+      '',
+    ].join('\r\n'));
+  });
+});
+
+describe('the stand-in for Moment', () => {
+  const run = (source: string, options = {}, name = 'x.js') =>
+    transform.default({ path: join('/nowhere', name), source }, { jscodeshift } as any, options);
+
+  it('replaces every way to load Moment', () => {
+    const source = [
+      "import 'moment/locale/fr';",
+      "import 'moment/min/locales';",
+      "export { default as moment } from 'moment-timezone';",
+      "const a = require('moment/moment');",
+      "const b = import('moment');",
+    ].join('\n');
+    expect(run(source)).toBe([
+      "import 'unmoment-runtime/locale/fr';",
+      "import 'unmoment-runtime/locales';",
+      "export { default as moment } from 'unmoment-runtime/compat';",
+      "const a = require('unmoment-runtime/compat');",
+      "const b = import('unmoment-runtime/compat');",
+    ].join('\n'));
+    expect(run(source, { polyfill: true })).toContain("from 'unmoment-runtime/compat-polyfilled'");
+  });
+
+  it('is not used with --keep-moment or --no-helpers', () => {
+    const source = "import moment from 'moment';\nshow(moment());";
+    expect(run(source, { 'keep-moment': true })).toContain("from 'moment'");
+    expect(run(source, { helpers: false })).toContain("from 'moment'");
+  });
+
+  it('is not used when something else needs the same Moment', () => {
+    for (const line of [
+      "import 'moment-range';",
+      "import { DateRangePicker } from 'react-dates';",
+      "import { AdapterMoment } from '@mui/x-date-pickers/AdapterMoment';",
+      "import { Plugin } from 'obsidian';",
+      'moment.updateOffset = () => {};',
+      "define(['lodash', 'moment'], f);",
+    ]) {
+      expect(run(`import moment from 'moment';\n${line}\nshow(moment());`), line).toContain("import moment from 'moment'");
+    }
+  });
+
+  it('is not used in a project that shares Moment, according to its package.json', () => {
+    const project = (files: Record<string, object>) => {
+      const root = mkdtempSync(join(tmpdir(), 'unmoment-'));
+      for (const [name, content] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, name)), { recursive: true });
+        writeFileSync(join(root, name), JSON.stringify(content));
+      }
+      const output = transform.default({ path: join(root, 'x.js'), source: "import moment from 'moment';\nshow(moment());" }, { jscodeshift } as any, {});
+      rmSync(root, { recursive: true });
+      return output;
+    };
+    const needsMoment = "import moment from 'moment'";
+    expect(project({ 'package.json': { dependencies: { antd: '^5.1.0', moment: '^2.30.0' } } })).not.toContain(needsMoment);
+    expect(project({ 'package.json': { dependencies: { antd: '^4.24.0' } } })).toContain(needsMoment);
+    expect(project({ 'package.json': { peerDependencies: { moment: '^2.0.0' } } })).toContain(needsMoment);
+    expect(project({ 'package.json': { dependencies: { picker: '1' } }, 'node_modules/picker/package.json': { peerDependencies: { moment: '2' } } })).toContain(needsMoment);
+  });
+});
+
+describe('Vue and Svelte files', () => {
+  it('converts scripts, and keeps what the template uses', () => {
+    const source = [
+      '<template><p>{{ shown.format("L") }} {{ moment().year() }}</p></template>',
+      '<script setup>',
+      "import moment from 'moment';",
+      'const shown = moment();',
+      "const hidden = moment('2024-01-31').add(1, 'day').toDate();",
+      '</script>',
+      '<style>p { color: red }</style>',
+    ].join('\n');
+    const output = transform.default({ path: '/nowhere/x.vue', source }, { jscodeshift } as any, {})!;
+    expect(output).toContain('<template><p>{{ shown.format("L") }} {{ moment().year() }}</p></template>\n<script setup>');
+    expect(output).toContain("import moment from 'unmoment-runtime/compat';");
+    expect(output).toContain('const shown = moment();');
+    expect(output).not.toContain("moment('2024-01-31')");
+    expect(output).toContain('</script>\n<style>p { color: red }</style>');
+  });
+});
