@@ -38,7 +38,7 @@
     "JavaScript",
     "TypeScript"
    ],
-   "runtimePlatform": "Node.js 22 or newer",
+   "runtimePlatform": "Node.js 18 or newer",
    "license": "https://opensource.org/license/mit",
    "isAccessibleForFree": true,
    "image": "https://lukaarakic.github.io/unmoment/preview.png",
@@ -287,7 +287,7 @@ export function dueLabel(invoice) {
   </table>
   <div class="proof">
     <div><b>3,931 of 3,944</b><p>of Moment's own tests pass on the stand-in. The other 13 test Moment's internals.</p></div>
-    <div><b>2,284</b><p>tests of our own, many of them running next to the real Moment.</p></div>
+    <div><b>2,292</b><p>tests of our own, many of them running next to the real Moment.</p></div>
     <div><b>4,000</b><p>random programs that must end with the same dates on the stand-in as on Moment.</p></div>
   </div>
 </section>
@@ -317,20 +317,15 @@ export function dueLabel(invoice) {
 
 <section class="band" id="use">
   <h2>Convert a whole project</h2>
-  <p class="sub">unmoment isn't on npm yet, so for now you run it from its source. You need Node.js 22 or newer.</p>
+  <p class="sub">It runs with npm, pnpm, Yarn or Bun. You need Node.js 18 or newer, and 20.19 or newer for the converted code.</p>
   <div class="steps">
     <div>
-      <h3>Build it once</h3>
-      <div class="box"><header><button type="button" id="copy-build">Copy</button></header><pre tabindex="0"><code>git clone https://github.com/lukaarakic/unmoment
-cd unmoment
-npm install
-npm run build
-npm pack -w unmoment-runtime</code></pre></div>
-      <h3>Commit your work, then run it in your project</h3>
-      <div class="box"><header><button type="button" id="copy-run">Copy</button></header><pre tabindex="0"><code>node ../unmoment/bin/unmoment.js src --polyfill
-npm install temporal-polyfill
-npm install ../unmoment/unmoment-runtime-0.1.0.tgz</code></pre></div>
-      <p class="small">This expects your project in a folder next to <code>unmoment</code>. Afterwards, search for <code>TODO(unmoment)</code> to see what was left, and why.</p>
+      <h3>Commit your work, then convert it</h3>
+      <div class="box"><header><button type="button" id="copy-build">Copy</button></header><pre tabindex="0"><code>npx unmoment-cli src --polyfill</code></pre></div>
+      <p class="small">Or <code>pnpm dlx unmoment-cli</code>, <code>yarn dlx unmoment-cli</code> or <code>bunx unmoment-cli</code>, with the same options.</p>
+      <h3>Add what the new code uses</h3>
+      <div class="box"><header><button type="button" id="copy-run">Copy</button></header><pre tabindex="0"><code>npm install unmoment-runtime temporal-polyfill</code></pre></div>
+      <p class="small">Afterwards, search for <code>TODO(unmoment)</code> to see what was left, and why.</p>
     </div>
     <div>
       <h3>Options</h3>

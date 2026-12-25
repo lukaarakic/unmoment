@@ -49,24 +49,20 @@ its exact formatting.
 
 ## Getting started
 
-unmoment is not on npm yet, so run it from its source. You need Node.js 22 or newer.
+Commit your work, then run it on your whole project at once. You need Node.js 18 or newer.
 
 ```bash
-git clone https://github.com/lukaarakic/unmoment
-cd unmoment
-npm install
-npm run build
-npm pack -w unmoment-runtime   # the functions that converted code uses
+npx unmoment-cli src --polyfill
+npm install unmoment-runtime temporal-polyfill
 ```
 
-Commit your work, then run it on your whole project at once, here in a folder next to `unmoment`:
+| With | Run | Then |
+| --- | --- | --- |
+| pnpm | `pnpm dlx unmoment-cli src --polyfill` | `pnpm add unmoment-runtime temporal-polyfill` |
+| Yarn 4 | `yarn dlx unmoment-cli src --polyfill` | `yarn add unmoment-runtime temporal-polyfill` |
+| Bun | `bunx unmoment-cli src --polyfill` | `bun add unmoment-runtime temporal-polyfill` |
 
-```bash
-cd ../my-app
-node ../unmoment/bin/unmoment.js src --polyfill
-npm install temporal-polyfill
-npm install ../unmoment/unmoment-runtime-0.1.0.tgz
-```
+The converted code needs Node.js 20.19 or newer, or a browser. With Yarn 1, use `npx`.
 
 Then search for `TODO(unmoment)` to see what is left, and why. unmoment says so if the project still needs Moment.
 
