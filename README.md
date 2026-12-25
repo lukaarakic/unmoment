@@ -239,7 +239,15 @@ These stay Moment-style objects, on the stand-in where possible:
 
 Temporal ships natively in recent Chrome and Firefox. For other environments, use `--polyfill`
 and install [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill). It ships only as an ES module,
-so older CommonJS setups, including Jest without ESM support, need to transpile it.
+so older CommonJS setups need to transpile it. For Jest with Babel, use this in your Jest config:
+
+```js
+transform: { '\\.[jt]sx?$': ['babel-jest', { presets: [['@babel/preset-env', { targets: { node: 'current' } }]] }] },
+transformIgnorePatterns: ['/node_modules/(?!(temporal-polyfill|temporal-utils)/)'],
+```
+
+With pnpm, use `'/node_modules/(?!.*(temporal-polyfill|temporal-utils)/)'`. If your project has other presets, such as the one for
+TypeScript, keep them and only make sure that these two packages end up as CommonJS.
 
 ## Contributing
 
