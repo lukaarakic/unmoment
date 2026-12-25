@@ -1,4 +1,4 @@
-import { Clock, clockAt, inZoneOf, keepWall, offsetOf, toTemporal } from '../clock.js';
+import { Clock, clockAt, inZoneOf, keepWall, offsetOf, offsetsUntil, toTemporal } from '../clock.js';
 import { formatDate, relativeTo } from '../format.js';
 import { inLanguage, settings, useSettings, type Language } from '../language.js';
 import { unitName, unitValues } from '../names.js';
@@ -6,7 +6,7 @@ import { ISO_8601, RFC_2822, commonDateFormat, newFlags, offsetFromText, type Fl
 import { isMomentLike, readValue } from '../read.js';
 import { UTC, isZone, offsetZone, systemZone, truncate, zoneId, type Zoned } from '../temporal.js';
 import * as units from '../units.js';
-import { knownZones } from '../zone-names.js';
+import { abbreviation, knownZones, nameChanges } from '../zone-names.js';
 import { ISO_WEEK, localeWeek, weeksInYear, type WeekRule } from '../weeks.js';
 import { Duration, showMethods } from './duration.js';
 import { connect, defineLocale, getLocale, getSetGlobalLocale, listLocales, updateLocale } from './locale.js';
@@ -17,16 +17,6 @@ import { connect, defineLocale, getLocale, getSetGlobalLocale, listLocales, upda
  */
 
 type Locale = Language & Record<string, any>;
-interface ZoneInfo {
-  name: string;
-  /** What Temporal calls it. */
-  id: string;
-  /** For Moment itself, if it is given one of these dates. */
-  utcOffset(ms: number): number;
-  abbr(ms: number): string;
-  /** The offset when the zone's clocks show this time, given as if it was UTC. */
-  parse(wall: number): number;
-}
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 const isPlainObject = (value: unknown): value is Record<string, any> => Object.prototype.toString.call(value) === '[object Object]';
@@ -44,19 +34,60 @@ function deprecated(name: string | null, message: string): void {
 
 // ---- Dates ----
 
+/** Until when moment-timezone knows the changes of a zone. */
+const LAST_CHANGE = Date.UTC(2500, 0, 1);
+
+/** A zone as moment-timezone has it. Some code walks through its changes: `offsets[i]` and `abbrs[i]` are for the time before `untils[i]`. */
+class ZoneInfo {
+  private _changes: { untils: number[]; offsets: number[]; abbrs: string[] } | undefined;
+  /** What Temporal calls it. */
+  readonly id: string;
+  constructor(public name: string) { this.id = zoneId(name)!; }
+
+  utcOffset(ms: number): number { return -offsetOf(clockAt(Number(ms), this.name)!) || 0; }
+  abbr(ms: number): string { return Number.isNaN(Number(ms)) ? '' : formatDate(clockAt(Number(ms), this.name), 'z'); }
+  offset(ms: number): number { return this.utcOffset(ms); }
+
+  get untils() { return this._all().untils; }
+  get offsets() { return this._all().offsets; }
+  get abbrs() { return this._all().abbrs; }
+
+  /** The offset when the zone's clocks show this time, given as if it was UTC. */
+  parse(wall: number): number {
+    const { untils, offsets } = this;
+    // It never changes, or this version of Temporal can't list the changes.
+    if (offsets.length === 1) return -offsetOf(keepWall(new Clock(Number(wall), UTC), this.name)!) || 0;
+    const i = untils.findIndex((until, at) => Number(wall) < until - Math.min(offsets[at], offsets[at + 1] ?? Infinity) * 6e4);
+    return offsets[i < 0 ? offsets.length - 1 : i];
+  }
+
+  private _all() {
+    if (this._changes) return this._changes;
+    const offsets = offsetsUntil(this.name, LAST_CHANGE);
+    const all = { untils: [] as number[], offsets: [] as number[], abbrs: [] as string[] };
+    const times = new Set([...offsets.map(({ since }) => since), ...nameChanges(this.name)]);
+    let at = 0;
+    for (const time of [...times].sort((a, b) => a - b)) {
+      while (at + 1 < offsets.length && offsets[at + 1].since <= time) at++;
+      const offset = -offsets[at].offset / 6e4 || 0;
+      const abbr = abbreviation(this.name, time, -offset) ?? this.abbr(Math.max(time, -8e15));
+      if (offset === all.offsets.at(-1) && abbr === all.abbrs.at(-1)) continue;
+      if (all.offsets.length) all.untils.push(time);
+      all.offsets.push(offset);
+      all.abbrs.push(abbr);
+    }
+    all.untils.push(Infinity);
+    return (this._changes = all);
+  }
+}
+
 const zones = new Map<string, ZoneInfo>();
 
 function zoneInfo(given: string): ZoneInfo {
   let zone = zones.get(given);
   if (zone) return zone;
   const name = knownZones().get(given.toLowerCase().replace(/ /g, '_'))?.name ?? given;
-  zone = zones.get(name) ?? {
-    name,
-    id: zoneId(name)!,
-    utcOffset: (ms) => -offsetOf(clockAt(Number(ms), name)!) || 0,
-    parse: (wall) => -offsetOf(keepWall(new Clock(Number(wall), UTC), name)!) || 0,
-    abbr: (ms) => (Number.isNaN(Number(ms)) ? '' : formatDate(clockAt(Number(ms), name), 'z')),
-  };
+  zone = zones.get(name) ?? new ZoneInfo(name);
   zones.set(name, zone).set(given, zone);
   return zone;
 }

@@ -27,3 +27,10 @@ export function abbreviation(zone: string, ms: number, offset: number): string |
   const at = names.findIndex((value, i) => i % 2 === 0 && Math.abs(Number(value) + offset) < 0.001);
   return at < 0 ? undefined : names[at + 1];
 }
+
+/** Times at which the name of a zone can change while its offset does not. */
+export const nameChanges = (zone: string): number[] =>
+  (knownZones().get(zone.toLowerCase())?.periods.split(';') ?? []).flatMap((period) => {
+    const end = period.split(',')[0];
+    return end ? [parseInt(end, 36) * 60_000] : [];
+  });

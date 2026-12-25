@@ -155,6 +155,18 @@ function findPeriod(ms: number, zone: string): Period {
   };
 }
 
+/** The offsets of a zone up to some time, each with the time it starts. Only the first if this version of Temporal can't tell. */
+export function offsetsUntil(zone: string, to: number): { since: number; offset: number }[] {
+  let date = temporal().Instant.fromEpochMilliseconds(-8e15).toZonedDateTimeISO(zone);
+  const found = [{ since: -Infinity, offset: date.offsetNanoseconds / 1e6 }];
+  for (;;) {
+    const next = date.getTimeZoneTransition?.('next');
+    if (!next || next.epochMilliseconds >= to) return found;
+    date = next;
+    found.push({ since: date.epochMilliseconds, offset: date.offsetNanoseconds / 1e6 });
+  }
+}
+
 /** Since then, all offsets are whole minutes, which is all that Date gives. The last one with seconds ended in 1972. */
 const RECENT = 1e11;
 
