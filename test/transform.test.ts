@@ -179,3 +179,49 @@ describe('plugins of Moment', () => {
     expect(run(source)).toBe(source.replace("'moment'", "'unmoment-runtime/compat'"));
   });
 });
+
+describe('files that use the name Temporal', () => {
+  const run = (source: string, options = {}) => applyTransform(transform, options, { source, path: '/nowhere/a.ts' });
+  const body = ["export const a = moment().add(1, 'day').valueOf();", 'let b: moment.Moment = moment();', 'b = moment();', 'show(b.year());'];
+  const others = [
+    "import Temporal from './history';\nTemporal(1);",
+    "import { Temporal } from './history';\nTemporal(1);",
+    "import { History as Temporal } from './history';",
+    "import type { Temporal } from 'temporal-spec';",
+    "const Temporal = require('sequelize-temporal');",
+    "const { Temporal } = require('sequelize-temporal');",
+    'class Temporal {}',
+    'interface Temporal { id: number }',
+    'export function save(Temporal: any) { return moment().year(); }',
+  ];
+
+  it('for something else get the Temporal API another way', () => {
+    for (const other of others) {
+      const source = ["import moment from 'moment';", other, ...body].join('\n');
+      const plain = run(source);
+      expect(plain, other).toContain('a = globalThis.Temporal.Now.zonedDateTimeISO().add({ days: 1 }).epochMilliseconds;');
+      expect(plain, other).toContain('let b: globalThis.Temporal.ZonedDateTime = globalThis.Temporal.Now');
+      expect(plain, other).not.toMatch(/(?<!globalThis\.)Temporal\.\w/);
+
+      const polyfilled = run(source, { polyfill: true });
+      expect(polyfilled, other).toContain("import { Temporal as Temporal_ } from 'temporal-polyfill';");
+      expect(polyfilled, other).toContain('let b: Temporal_.ZonedDateTime = Temporal_.Now');
+      expect(polyfilled, other).not.toMatch(/Temporal\.\w/);
+    }
+  });
+
+  it('for the Temporal API keep using that name', () => {
+    for (const own of [
+      "import { Temporal } from 'temporal-polyfill';",
+      "import { Temporal } from '@js-temporal/polyfill';",
+      "import { Temporal } from './dates';\nshow(Temporal.Now.instant());",
+      "const { Temporal } = require('./dates');\nshow(Temporal.PlainDate.from(x));",
+      'const Temporal = globalThis.Temporal;',
+      'show(Temporal.Now.instant()); // Temporal',
+    ]) {
+      const source = ["import moment from 'moment';", own, ...body].join('\n');
+      expect(run(source), own).toContain('let b: Temporal.ZonedDateTime = Temporal.Now');
+      if (own.includes(' Temporal }')) expect(run(source, { polyfill: true }).match(/\{ Temporal \}/g), own).toHaveLength(1);
+    }
+  });
+});

@@ -47,7 +47,7 @@ function simplerDate(j: JSCodeshift, node: any, orNow: boolean): any {
   if (node?.type !== 'CallExpression') return node;
   if (node.callee.helper === 'toZoned' && node.arguments.length === 1 && node.arguments[0].type !== 'SpreadElement') return node.arguments[0];
   const { object, property } = node.callee;
-  const isNow = property?.name === 'zonedDateTimeISO' && object?.property?.name === 'Now' && object.object.name === 'Temporal' && node.arguments.length === 0;
+  const isNow = property?.name === 'zonedDateTimeISO' && object?.property?.name === 'Now' && /^(globalThis\.)?Temporal_*$/.test(object.object.name) && node.arguments.length === 0;
   return isNow && orNow ? j.callExpression(j.memberExpression(j.identifier('Date'), j.identifier('now')), []) : node;
 }
 
@@ -133,6 +133,10 @@ function transformScript(file: FileInfo, api: API, options: Options) {
   };
   const helpers = new Set<string>();
 
+  const polyfill = options.polyfill ? (options.polyfill === true || options.polyfill === 'true' ? 'temporal-polyfill' : String(options.polyfill)) : null;
+  // Some files already call something else Temporal, such as `import Temporal from './history'`.
+  const temporalName = !hasOtherTemporal(ast, file.source, polyfill) ? 'Temporal' : polyfill ? helperName('Temporal') : 'globalThis.Temporal';
+
   const editor = new SourceEditor(j, file.source, momentQuote(file.source));
   let converted = 0;
   if (project.timeZone && !useHelpers) {
@@ -180,7 +184,7 @@ function transformScript(file: FileInfo, api: API, options: Options) {
           editor.replaceText(declaration.start, declaration.start + 'const'.length, 'let');
         }
       }
-      findHelpers(node, helpers);
+      finishNode(node, helpers, temporalName);
       editor.replaceNode(path, node);
       // Keep the tree in step, so expressions around this one see the new code.
       (path.container as any)[path.key as any] = node;
@@ -194,10 +198,10 @@ function transformScript(file: FileInfo, api: API, options: Options) {
       const annotation = id.typeAnnotation;
       if (annotation) {
         const { start, end } = annotation.typeAnnotation;
-        editor.replaceText(start, end, `Temporal.ZonedDateTime${analyzer.isNullable(variable) ? ' | null' : ''}`);
-        annotation.typeAnnotation = j.tsTypeReference(j.tsQualifiedName(j.identifier('Temporal'), j.identifier('ZonedDateTime')));
+        editor.replaceText(start, end, `${temporalName}.ZonedDateTime${analyzer.isNullable(variable) ? ' | null' : ''}`);
+        annotation.typeAnnotation = j.tsTypeReference(j.tsQualifiedName(j.identifier(temporalName), j.identifier('ZonedDateTime')));
       } else if (isTypeScript && nullableLater.has(variable)) {
-        editor.replaceText(id.end, id.end, ': Temporal.ZonedDateTime | null');
+        editor.replaceText(id.end, id.end, `: ${temporalName}.ZonedDateTime | null`);
       }
     }
   }
@@ -212,9 +216,9 @@ function transformScript(file: FileInfo, api: API, options: Options) {
   }
 
   if (converted > 0) {
-    const changed = editor.toString();
-    const polyfill = options.polyfill ? (options.polyfill === true || options.polyfill === 'true' ? 'temporal-polyfill' : String(options.polyfill)) : null;
-    if (polyfill && /\bTemporal\./.test(changed)) addImport(ast, editor, ['Temporal'], polyfill);
+    if (polyfill && new RegExp(`\\b${temporalName}\\.`).test(editor.toString())) {
+      addImport(ast, editor, [temporalName === 'Temporal' ? 'Temporal' : `Temporal as ${temporalName}`], polyfill);
+    }
     if (helpers.size > 0) {
       const list = [...helpers].sort().map((name) => (helperName(name) === name ? name : `${name} as ${helperName(name)}`));
       // The moment entry follows the language, time zone and time that are set in Moment.
@@ -374,7 +378,7 @@ function addImport(ast: any, editor: SourceEditor, names: string[], pkg: string)
   const body: any[] = ast.program.body;
   const imported = new Set<string>();
   for (const s of body) {
-    if (names[0] !== 'Temporal' && s.source?.value !== pkg && !s.declarations) continue;
+    if (!/^Temporal\b/.test(names[0]) && s.source?.value !== pkg && !s.declarations) continue;
     for (const n of s.specifiers ?? []) if (n.local) imported.add(n.local.name);
     for (const d of s.declarations ?? []) for (const p of d.id.properties ?? []) if (p.value?.name) imported.add(p.value.name);
   }
@@ -393,14 +397,45 @@ function addImport(ast: any, editor: SourceEditor, names: string[], pkg: string)
   editor.addLineAfter(at, `const { ${missing.join(', ').replaceAll(' as ', ': ')} } = require(${quote}${pkg}${quote})`);
 }
 
-/** Collects which unmoment-runtime functions new code calls. */
-function findHelpers(node: any, found: Set<string>) {
+/** Collects which unmoment-runtime functions new code calls, and gives Temporal the name it has in this file. */
+function finishNode(node: any, found: Set<string>, temporalName: string) {
   if (!node || typeof node !== 'object' || typeof node.start === 'number') return;
   if (node.helper) found.add(node.helper);
+  if (node.type === 'Identifier' && node.name === 'Temporal') node.name = temporalName;
   for (const value of Object.values(node)) {
-    if (Array.isArray(value)) value.forEach((v) => findHelpers(v, found));
-    else findHelpers(value, found);
+    if (Array.isArray(value)) value.forEach((v) => finishNode(v, found, temporalName));
+    else finishNode(value, found, temporalName);
   }
+}
+
+/** Whether the name `Temporal` stands for something else than the Temporal API, anywhere in the file. */
+function hasOtherTemporal(ast: any, source: string, polyfill: string | null): boolean {
+  if (!/\bTemporal\b/.test(source)) return false;
+  const usedAsTemporal = /\bTemporal\.(Now|Instant|Plain\w+|ZonedDateTime|Duration)\b/.test(source);
+  const isTemporalPackage = (name: unknown) => usedAsTemporal || name === polyfill || name === 'temporal-polyfill' || name === '@js-temporal/polyfill';
+  /** `import { Temporal } from`, `const { Temporal } = require()` and `const Temporal = globalThis.Temporal`. */
+  const isTemporal = ({ node, parent }: any) => {
+    if (node.type === 'ImportSpecifier') {
+      const isType = node.importKind === 'type' || parent.importKind === 'type';
+      return (node.imported.name ?? node.imported.value) === 'Temporal' && !isType && isTemporalPackage(parent.source.value);
+    }
+    if (node.type !== 'VariableDeclarator') return false;
+    if (node.id.type === 'Identifier') return node.init?.type === 'MemberExpression' && node.init.property.name === 'Temporal';
+    const key = node.id.properties?.find((p: any) => p.value?.name === 'Temporal')?.key;
+    return key?.name === 'Temporal' && isTemporalPackage(node.init?.arguments?.[0]?.value);
+  };
+  let found = false;
+  traverse(ast, {
+    Scopable({ scope }: any) {
+      const binding = scope.getOwnBinding('Temporal');
+      if (binding && !isTemporal(binding.path)) found = true;
+    },
+    // Types are not in the scope.
+    'TSInterfaceDeclaration|TSTypeAliasDeclaration|TSModuleDeclaration|TSEnumDeclaration|TSImportEqualsDeclaration|TSTypeParameter'({ node }: any) {
+      if ((node.id?.name ?? node.name?.name ?? node.name) === 'Temporal' && !node.declare) found = true;
+    },
+  } as any);
+  return found;
 }
 
 /** The closest statement that sits in a list of statements, where a comment line can go. */

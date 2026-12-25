@@ -1,6 +1,6 @@
 {
   "name": "unmoment-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Codemod that migrates Moment.js code to the JavaScript Temporal API",
   "keywords": [
     "moment",
