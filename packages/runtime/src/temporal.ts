@@ -87,9 +87,9 @@ export function fromPlain(zone: string, value: T.PlainDateTime | null): Zoned | 
     return null;
   }
 }
-
+/** Minutes ahead of UTC. Without seconds, which old dates can have, like Moment. */
 /** Minutes ahead of UTC. */
-export const offsetOf = (date: Zoned): number => Math.round(date.offsetNanoseconds / 6e10);
+export const offsetOf = (date: Zoned): number => Math.trunc(date.offsetNanoseconds / 6e10);
 
 /** The name of a zone that is always this many minutes ahead of UTC, such as `+05:30`. */
 export function offsetZone(minutes: number): string {

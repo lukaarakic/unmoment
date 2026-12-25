@@ -174,7 +174,7 @@ These stay Moment-style objects, on the stand-in where possible:
 - **Setters that get `undefined` or `null`** return a number in Moment, and a date here.
 - **A language set on one moment object** with `.locale()` is not seen when that object is passed to converted code.
 - **Time zone rules** come from JavaScript's own data, while moment-timezone's own data ends in 2037.
-- **UTC offsets of dates long ago** are exact in Temporal, and rounded to minutes in Moment.
+- **UTC offsets of dates long ago** are exact in Temporal, and whole minutes in Moment.
 - **A computer set to a named zone that equals UTC** can print `+00:00` where Moment prints `Z`.
 - **Invalid dates throw** in code converted with `--trust-types`.
 
