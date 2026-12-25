@@ -15,6 +15,9 @@ converted code calls, in `packages/runtime/`). Run `npm run build` after changin
 The runtime also has a stand-in for Moment itself, in `packages/runtime/src/compat/`. `scripts/moment-tests.cjs` runs Moment's
 own test suite against it, and explains how at the top.
 
+The webpage is `docs/index.html`. Its editor runs a bundled copy of the converter, `docs/converter.js`. You don't need to
+update that in a pull request. `npm run build:page` builds it again, which is worth doing before a release.
+
 ## How a conversion is chosen
 
 For each Moment method, `src/analyze.ts` first tries the plain Temporal rule in `src/rules.ts`. If that isn't certain to
