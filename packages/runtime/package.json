@@ -75,7 +75,8 @@
   },
   "scripts": {
     "zones": "node scripts/zones.cjs",
-    "build": "tsc -p . && tsc -p . --module commonjs --moduleResolution node10 --ignoreDeprecations 6.0 --outDir dist/cjs && node scripts/mark.cjs && node scripts/locales.cjs && node scripts/plugins.cjs"
+    "prepack": "npm run build",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p . && tsc -p . --module commonjs --moduleResolution node10 --ignoreDeprecations 6.0 --outDir dist/cjs && node scripts/mark.cjs && node scripts/locales.cjs && node scripts/plugins.cjs"
   },
   "dependencies": {
     "temporal-spec": "^1.0.1"

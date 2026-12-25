@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const path = require('node:path');
+const { existsSync } = require('node:fs');
 const { run } = require('jscodeshift/src/Runner');
 
 const args = process.argv.slice(2);
@@ -29,6 +30,16 @@ Code that can't be converted safely is left as is and marked with a
   process.exit(paths.length === 0 ? 1 : 0);
 }
 
+/** How to install a package here, going by the nearest lockfile. */
+function installCommand() {
+  const lockfiles = { 'pnpm-lock.yaml': 'pnpm add', 'yarn.lock': 'yarn add', 'bun.lock': 'bun add', 'bun.lockb': 'bun add', 'package-lock.json': 'npm install' };
+  for (let dir = path.resolve(paths[0]); ; dir = path.dirname(dir)) {
+    const found = Object.keys(lockfiles).find((name) => existsSync(path.join(dir, name)));
+    if (found) return lockfiles[found];
+    if (dir === path.dirname(dir)) return 'npm install';
+  }
+}
+
 run(path.join(__dirname, '..', 'dist', 'transform.js'), paths, {
   extensions: 'js,jsx,ts,tsx,mjs,cjs,mts,cts,vue,svelte',
   ignorePattern: ['**/node_modules/**', '**/dist/**'],
@@ -47,7 +58,7 @@ run(path.join(__dirname, '..', 'dist', 'transform.js'), paths, {
   console.log(`\nConverted ${summary.converted} expressions, and left ${summary.skipped} comments for you to look at.`);
   if (summary.needsMoment) console.log(`The project still needs Moment, because ${summary.needsMoment}.`);
   if (summary.usesHelpers) {
-    console.log(`The converted code needs unmoment-runtime:\n  npm install unmoment-runtime${flags.has('--polyfill') ? ' temporal-polyfill' : ''}`);
+    console.log(`The converted code needs unmoment-runtime:\n  ${installCommand()} unmoment-runtime${flags.has('--polyfill') ? ' temporal-polyfill' : ''}`);
   }
   if (stats.error > 0) process.exitCode = 1;
 });

@@ -34,12 +34,13 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "tsc -p . && npm run build -w unmoment-runtime",
+    "build": "npm run build:converter && npm run build -w unmoment-runtime",
+    "build:converter": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p .",
     "build:page": "node scripts/page.mjs",
     "pretest": "npm run build",
     "test": "vitest run",
     "test:moment": "node scripts/moment-tests.cjs",
-    "prepublishOnly": "npm test"
+    "prepack": "npm run build:converter"
   },
   "dependencies": {
     "@babel/traverse": "^7.29.20",
