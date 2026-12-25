@@ -93,6 +93,8 @@ console.log(`Converted ${count(summary.converted, 'expression')}, and left ${cou
 if (summary.needsMoment) {
   console.log(`The project still needs Moment, because ${summary.needsMoment}.`);
   if (summary.canReplaceMoment) console.log('To run that on Temporal too, let unmoment-compat take the place of Moment:\n  https://github.com/lukaarakic/unmoment#replacing-moment-without-changing-code');
+} else if (summary.isMomentReplaced) {
+  console.log('Imports of Moment stay as they are, because unmoment-compat already takes its place.');
 }
 if (summary.usesHelpers) {
   console.log(`The converted code needs unmoment-runtime:\n  ${installCommand()} unmoment-runtime${flags.has('--polyfill') ? ' temporal-polyfill' : ''}`);

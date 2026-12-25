@@ -47,6 +47,24 @@ const TESTS = /[._-](test|spec|stories|mock)s?\.|^(__tests__|__mocks__|tests?|sp
 export const canReplaceMoment = (reason: string): boolean =>
   /^it uses (?!moment(-timezone)?\/|_)@?[\w-]+(\/[\w/-]+)?( 4 or older)?$/.test(reason);
 
+/** Whether unmoment-compat already takes Moment's place for this file, going by the closest package.json that names a Moment. */
+export function isMomentReplaced(file: string): boolean {
+  for (let dir = dirname(resolve(file)); ; dir = dirname(dir)) {
+    const own = readJson(join(dir, 'package.json'));
+    const moment = [own.dependencies, own.devDependencies, own.overrides, own.resolutions, own.pnpm?.overrides].map((list) => list?.moment).find(Boolean);
+    if (moment) return /^npm:unmoment-compat(@|$)/.test(moment);
+    if (existsSync(join(dir, '.git')) || dirname(dir) === dir) return false;
+  }
+}
+
+function readJson(path: string): any {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 const cache = new Map<string, ProjectSettings>();
 
 export function settingsIn(source: string): ProjectSettings {
@@ -94,20 +112,13 @@ function projectRoot(dir: string): string | null {
 
 /** What a package.json says about sharing Moment with other packages. */
 function sharesMoment(file: string): string | null {
-  const read = (path: string) => {
-    try {
-      return JSON.parse(readFileSync(path, 'utf8'));
-    } catch {
-      return {};
-    }
-  };
-  const own = read(file);
+  const own = readJson(file);
   if (own.peerDependencies?.moment) return 'it shares Moment with the projects that use it (a peer dependency)';
   if (/^\D*[1-4](\.|$)/.test(own.dependencies?.antd ?? '')) return 'it uses antd 4 or older';
   // Bundlers and script tags can use these without an import that names them.
   for (const name of Object.keys(own.dependencies ?? {})) if (LIBRARY.test(`from '${name}'`)) return `it uses ${name}`;
   for (const name of Object.keys({ ...own.dependencies, ...own.devDependencies })) {
-    const installed = read(join(dirname(file), 'node_modules', name, 'package.json'));
+    const installed = readJson(join(dirname(file), 'node_modules', name, 'package.json'));
     if (![...PLUGINS, ...HARMLESS].includes(name) && installed.peerDependencies?.moment && !installed.peerDependenciesMeta?.moment?.optional) return `it uses ${name}`;
   }
   return null;
