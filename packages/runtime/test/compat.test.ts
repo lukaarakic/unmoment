@@ -156,6 +156,9 @@ it("prints the zone's name when it was asked for, also if it is the computer's o
   for (const moment of [real, ours]) {
     expect(moment.tz('2024-01-01', 'America/New_York').format('z')).toBe('EST');
     expect(moment('2024-01-01').format('z')).toBe('');
+    expect(moment.tz('2024-01-01', 'UTC').format('z zz')).toBe('UTC UTC');
+    expect(moment.tz('2024-01-01', 'GMT').format('z')).toBe('GMT');
+    expect(moment.utc('2024-01-01').format('z zz')).toBe('UTC Coordinated Universal Time');
   }
 });
 

@@ -2,7 +2,7 @@
 
 > Open source codemod (MIT) that moves JavaScript and TypeScript code from Moment.js to the Temporal API. It changes only what it can prove safe, and leaves a `TODO(unmoment)` comment on the rest.
 
-- Not on npm yet. It is run from its source with Node.js 22 or newer.
+- On npm as `unmoment-cli` (the converter: `npx unmoment-cli src --polyfill`) and `unmoment-runtime` (the functions converted code uses). Works with npm, pnpm, Yarn and Bun.
 - On 1,729 Moment calls in 24 random open source projects, 82% became Temporal dates and 92% no longer needed Moment.
 - Reads JavaScript, TypeScript, JSX, and the scripts in Vue and Svelte files.
 

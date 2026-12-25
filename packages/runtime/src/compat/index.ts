@@ -337,7 +337,9 @@ export class Moment {
   // ---- Showing ----
 
   format(format?: string): string {
-    return this._in(() => formatDate(this._get(), format || (this.isUtc() ? hooks.defaultFormatUtc : hooks.defaultFormat)));
+    // With the name it was given, as GMT and UTC are printed differently.
+    const date = this._z?.id === UTC && this.isValid() ? new Clock(this.valueOf(), this._z.name) : this._get();
+    return this._in(() => formatDate(date, format || (this.isUtc() ? hooks.defaultFormatUtc : hooks.defaultFormat)));
   }
   toString(): string { return this.clone().locale('en').format('ddd MMM DD YYYY HH:mm:ss [GMT]ZZ'); }
   toISOString(keepOffset?: boolean): string | null {

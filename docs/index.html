@@ -5,7 +5,7 @@
 <title>Moment.js to Temporal converter | unmoment</title>
 <meta name="description" content="Convert Moment.js code to the JavaScript Temporal API. Paste code to try it, or run it on a whole project. Free, open source, and changes only what it can prove safe.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffd21f">
+<meta name="theme-color" content="#090920">
 <meta name="google-site-verification" content="OauGj5VSi10aekmMD3y5npMXvwdFU6NAo1Rb2MlMn0E">
 <link rel="canonical" href="https://lukaarakic.github.io/unmoment/">
 <meta property="og:type" content="website">
@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://lukaarakic.github.io/unmoment/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Move your code from Moment.js to Temporal, next to a station clock">
+<meta property="og:image:alt" content="Moment.js to Temporal, over a pixel art mountain valley at twilight">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -34,11 +34,14 @@
    "description": "Codemod that moves JavaScript and TypeScript code from Moment.js to the Temporal API.",
    "url": "https://lukaarakic.github.io/unmoment/",
    "codeRepository": "https://github.com/lukaarakic/unmoment",
+   "sameAs": [
+    "https://www.npmjs.com/package/unmoment-cli"
+   ],
    "programmingLanguage": [
     "JavaScript",
     "TypeScript"
    ],
-   "runtimePlatform": "Node.js 22 or newer",
+   "runtimePlatform": "Node.js 18 or newer",
    "license": "https://opensource.org/license/mit",
    "isAccessibleForFree": true,
    "image": "https://lukaarakic.github.io/unmoment/preview.png",
@@ -51,231 +54,142 @@
  ]
 }
 </script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23fff' stroke='%23141414' stroke-width='3'/%3E%3Cpath d='M16 18V8M15 16l7 4' stroke='%23141414' stroke-width='3.4'/%3E%3Cpath d='M16 16l-6 6' stroke='%23e0271b' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23101026'/%3E%3Cpath fill='%23c9a7ff' d='M4 3H20V6H18V9H16V11H14V13H16V15H18V18H20V21H4V18H6V15H8V13H10V11H8V9H6V6H4ZM9 6V8H11V10H13V8H15V6Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400..800&display=swap">
-<style>
-:root{color-scheme:light dark;--yellow:#ffd21f;--black:#141414;--red:#e0271b;--bg:light-dark(#fff,#191919);--ink:light-dark(#141414,#f4f4f1);--soft:light-dark(#55534d,#b5b3ab);--line:light-dark(#d9d7cf,#3d3c38);--hot:light-dark(#c91f14,#ff7466);--key:light-dark(#0a55b8,#8fc1ff);--str:light-dark(#9c3d00,#ffc069);--note:light-dark(#69665d,#a3a197)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:20px}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Schibsted Grotesk",Helvetica,Arial,sans-serif;overflow-x:clip}
-.band{padding:clamp(52px,7vw,104px) max(5vw,16px,(100% - 1240px)/2)}
-h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
-ul,ol{list-style:none}
-h1{font-size:clamp(36px,5vw,60px);line-height:1.02;font-weight:750;letter-spacing:-.03em;text-wrap:balance}
-h2{font-size:clamp(30px,3.8vw,46px);line-height:1.06;font-weight:720;letter-spacing:-.025em;max-width:20ch;text-wrap:balance}
-h3{font-size:20px;line-height:1.3;font-weight:700}
-.sub{margin-top:16px;max-width:60ch;color:var(--soft)}
-a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
-a:hover{text-decoration-thickness:2px}
-:focus-visible{outline:3px solid var(--key);outline-offset:3px}
-pre,code,textarea{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-ligatures:none}
-pre{margin:0;overflow-x:auto;font-size:14px;line-height:1.65;tab-size:2}
-code{font-size:.9em;overflow-wrap:anywhere}
-pre code{font-size:inherit;overflow-wrap:normal}
-button{font:600 15px/1.2 "Schibsted Grotesk",Helvetica,Arial,sans-serif;min-height:44px;cursor:pointer;color:inherit;background:none;border:0}
-.k{color:var(--key)}.s{color:var(--str)}.c{color:var(--note)}
-
-.hero{background:var(--yellow);color:var(--black);padding-block:0 clamp(96px,12vw,170px);position:relative;overflow:hidden}
-.hero :focus-visible{outline-color:var(--black)}
-nav{display:flex;flex-wrap:wrap;gap:0 28px;align-items:center;padding-block:14px;position:relative}
-nav a{display:flex;align-items:center;min-height:44px;font-weight:550;text-decoration:none}
-nav a:hover{text-decoration:underline}
-nav a:first-child{font-weight:800;font-size:22px;letter-spacing:-.03em;margin-right:auto}
-.lead{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;padding-block:clamp(28px,4.5vw,64px) 48px}
-.lead p{margin-top:20px;font-size:19px;max-width:46ch}
-.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.go a{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;font-weight:650;text-decoration:none;border:2px solid var(--black)}
-.go a:first-child{background:var(--black);color:#fff}
-.go a:hover{background:#fff;color:var(--black)}
-.clock{position:relative}
-.clock svg{position:absolute;top:-30px;right:-20px;width:clamp(330px,40vw,520px);height:auto;overflow:visible}
-
-.work{padding-top:0;margin-top:calc(-1*clamp(76px,10vw,140px));position:relative}
-.desk{box-shadow:0 0 0 2px var(--black),0 26px 50px -18px #0007}
-:root[data-theme=dark] .desk{box-shadow:0 0 0 2px #000}
-.top{display:flex;flex-wrap:wrap;gap:0 4px;background:var(--black);color:#fff;padding:0 8px}
-.top :focus-visible{outline-color:var(--yellow);outline-offset:-3px}
-.top button{padding:0 16px;min-height:52px;color:#d6d4cc}
-.top button:hover{color:#fff}
-.top button[aria-pressed=true]{color:var(--black);background:var(--yellow)}
-.panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
-.pane{display:flex;flex-direction:column;background:var(--bg)}
-.pane+.pane{color-scheme:dark;background:#232321;color:#f4f4f1}
-.pane header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding:0 10px 0 22px}
-.pane header label,.pane header h2{font:700 17px/1.2 "Schibsted Grotesk",Helvetica,Arial,sans-serif;letter-spacing:0}
-.pane header button{padding:0 12px;text-decoration:underline;text-underline-offset:3px}
-.scroll{flex:1;overflow:auto;height:372px;font-size:14px}
-.edit{display:grid;min-width:max-content;min-height:100%}
-.edit>*{grid-area:1/1;margin:0;padding:6px 22px 24px;font-size:14px;line-height:1.65;white-space:pre;overflow:hidden;tab-size:2;letter-spacing:0}
-.edit textarea{width:100%;height:100%;border:0;resize:none;background:none;color:transparent;caret-color:var(--ink);outline:0}
-.pane:has(textarea:focus-visible){outline:3px solid var(--key);outline-offset:-3px}
-.edit textarea::selection{background:#ffd21f88}
-#after{padding:6px 0 24px;overflow:visible;min-width:max-content}
-#after span.l{display:block;padding:0 22px;min-height:1.65em}
-#after span.new{background:#ffd21f1f;box-shadow:inset 4px 0 var(--yellow)}
-.under{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;justify-content:space-between;padding-top:16px}
-.under p{flex:1 1 420px;min-height:3.1em}
-.under label{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-right:22px;font-weight:550;cursor:pointer}
-input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--hot)}
-
-.ticks{display:flex;height:clamp(80px,11vw,140px);margin-top:44px}
-.ticks i{background:linear-gradient(90deg,var(--t) 46%,transparent 0) 0 0/calc(100%/var(--n)) 100%;width:calc(var(--n)*1%);padding-right:2px;background-clip:content-box}
-.ticks i:nth-child(2){height:78%}.ticks i:nth-child(3){height:46%}
-.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 56px;margin-top:32px}
-.three b{display:block;font-size:clamp(56px,7vw,92px);line-height:.95;font-weight:750;letter-spacing:-.05em;margin-bottom:12px;color:var(--t)}
-.three p{color:var(--soft);margin-top:6px}
-
-.night{background:var(--black);color:#f4f4f1;color-scheme:dark}
-table{width:100%;border-collapse:collapse;text-align:left}
-th{font-weight:600}
-td,th{padding:14px 20px 14px 0;vertical-align:baseline}
-.odd{margin-top:40px;font-size:16px}
-.odd thead th{color:var(--soft);padding-block:0 10px}
-.odd tbody tr{border-top:1px solid var(--line)}
-.odd small{display:block;font-size:14px;color:var(--soft);font-weight:400}
-.odd td:nth-child(3){color:var(--hot)}
-.odd td:nth-child(4){color:var(--yellow)}
-.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 56px;margin-top:52px}
-.proof b{display:block;font-size:40px;line-height:1.1;font-weight:720;letter-spacing:-.03em;color:var(--yellow)}
-
-.board{background:var(--yellow);color:var(--black);color-scheme:light}
-.board .sub{color:#3b3310}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 56px;margin-top:40px}
-.board h3{padding-bottom:12px;border-bottom:4px solid var(--black)}
-.board td{padding:11px 16px 11px 0;border-bottom:1px solid #14141455;width:44%}
-.board td+td{width:56%;padding-right:0;font-weight:500}
-.board code{font-size:14px}
-
-.steps{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:48px 72px;margin-top:40px}
-.box{margin-top:14px;border:2px solid var(--ink)}
-.box+h3{margin-top:32px}
-.box header{display:flex;justify-content:flex-end;border-bottom:1px solid var(--line);float:right;border:0}
-.box button{padding:0 16px;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
-.box pre{clear:both;padding:0 20px 20px}
-.small{margin-top:20px;font-size:16px;color:var(--soft)}
-dl div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:16px;padding:13px 0;border-bottom:1px solid var(--line)}
-dl div:first-child{border-top:4px solid var(--ink)}
-dl{margin-top:14px}
-dt{font-weight:500}
-dd{color:var(--soft)}
-.limits{padding-top:0}
-.limits ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px;margin-top:36px}
-.limits li{padding:20px 0;border-top:1px solid var(--line)}
-.limits li p{color:var(--soft);margin-top:4px}
-footer{padding-block:clamp(36px,4vw,60px)!important}
-footer div{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center}
-footer strong{font-size:22px;font-weight:800;letter-spacing:-.03em}
-footer p{margin-right:auto}
-footer a{display:inline-flex;align-items:center;min-height:44px}
-
-@media(max-width:860px){.panes,.pair,.steps,.limits ul{grid-template-columns:minmax(0,1fr)}.scroll{height:auto;max-height:400px}.lead{grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:210px}.clock svg{top:18px;right:-40px;width:340px}.pane header{min-height:48px}.limits ul{gap:0}}
-@media(max-width:640px){body{font-size:16.5px}.three,.proof{grid-template-columns:minmax(0,1fr)}.lead p{font-size:17.5px}nav{gap:0 20px}nav a:first-child{width:100%}.top{padding:0}.top button{flex:1 1 auto;padding:0 10px;font-size:14px}
-.edit>*,pre,.scroll{font-size:13px}.edit>*{padding-inline:16px}#after{padding-inline:0}#after span.l{padding-inline:16px}.pane header{padding-left:16px}
-.odd thead{display:none}.odd tr{display:block;padding-block:16px}.odd td,.odd th{display:block;padding:2px 0}.odd th{padding-bottom:8px}.odd td::before{content:attr(data-l);display:inline-block;width:8.6em;color:var(--soft)}
-.board tr{display:block;padding-block:10px;border-bottom:1px solid #14141455}.board td,.board td+td{display:block;width:auto;border:0;padding:1px 0}
-dl div{grid-template-columns:minmax(0,1fr);gap:2px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#sec{display:none}}
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<link rel="preload" as="image" href="valley.webp" fetchpriority="high">
+<link rel="stylesheet" href="site.css">
 </head>
-<body>
-<div class="band hero">
-  <nav aria-label="Main">
-    <a href="#top" id="top">unmoment</a>
-    <a href="#results">Results</a>
-    <a href="#lookup">Lookup</a>
-    <a href="#use">How to use it</a>
-    <a href="https://github.com/lukaarakic/unmoment">GitHub</a>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <symbol id="brand" viewBox="0 0 24 24">
+    <path fill="#d9c6ff" d="M2 1H22V4H20V8H18V10H16V12H14V13H16V15H18V17H20V20H22V23H2V20H4V17H6V15H8V13H10V12H8V10H6V8H4V4H2ZM7 4V7H9V9H11V11H13V9H15V7H17V4ZM7 20H17V18H15V16H13V14H11V16H9V18H7Z"/>
+    <path fill="#fd9ed8" d="M9 6H15V7H13V9H11V7H9ZM9 20V18H11V17H13V18H15V20Z"/>
+  </symbol>
+  <symbol id="clipboard" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+</svg>
+<header class="sky">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#top"><svg aria-hidden="true"><use href="#brand"/></svg>unmoment</a>
+    <div class="links">
+      <a href="#editor">Playground</a>
+      <a href="#results">How it works</a>
+      <a href="#lookup">Reference</a>
+      <a href="#questions">FAQ</a>
+    </div>
+    <a class="github" href="https://github.com/lukaarakic/unmoment">
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.88.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86a7.6 7.6 0 0 1 2 .27c1.52-1.03 2.19-.82 2.19-.82.44 1.1.16 1.92.08 2.12.52.56.83 1.27.83 2.15 0 3.07-1.87 3.74-3.65 3.94.29.25.54.73.54 1.48v2.21c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+      GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+    </a>
   </nav>
-  <header class="lead">
-    <div>
-      <h1>Move your code from Moment.js to Temporal</h1>
-      <p>unmoment rewrites the dates in your JavaScript and TypeScript. It changes only what it can prove safe, and leaves a comment where it can't.</p>
-      <div class="go"><a href="#use">Convert a project</a><a href="#editor">Try it here</a></div>
+  <div class="intro">
+    <h1>Moment.js <span class="to">to</span> <svg viewBox="0 0 36 24" aria-hidden="true"><path fill="currentColor" d="M20 0h4v4h4v4h4v2h4v4h-4v2h-4v4h-4v4h-4v-5h4v-4H0V9h24V5h-4z"/></svg> <span>Temporal</span></h1>
+    <p>Automatically migrate Moment.js to the native Temporal API. <br>Try a snippet here or convert your entire project.</p>
+    <div class="actions">
+      <a href="#editor"><svg class="icon" aria-hidden="true"><use href="#code"/></svg>Try playground</a>
+      <a href="#use"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>CLI setup</a>
     </div>
-    <div class="clock" aria-hidden="true">
-      <!-- A station clock with the visitor's own time. -->
-      <svg viewBox="-110 -110 220 220">
-        <circle cx="5" cy="7" r="108" fill="#d9a900"/>
-        <circle r="108" fill="#141414"/>
-        <circle r="101" fill="#fff"/>
-        <path d="M-71.400-71.400A101 101 0 0 1 71.400-71.400A108 108 0 0 0-71.400-71.400" fill="#e9e7df"/>
-        <g fill="none" stroke="#141414" transform="rotate(-90)">
-          <circle r="92" stroke-width="7" pathLength="600" stroke-dasharray="2.400 7.600" stroke-dashoffset="1.200"/>
-          <circle r="84" stroke-width="23" pathLength="120" stroke-dasharray="1.300 8.700" stroke-dashoffset=".650"/>
-        </g>
-        <text y="42" text-anchor="middle" font-family="Schibsted Grotesk,Helvetica,Arial,sans-serif" font-size="9" font-weight="800" letter-spacing="-.2" fill="#141414">unmoment</text>
-        <path id="hour" d="M-5.500 20L-4.500-58H4.500L5.500 20z" fill="#141414" transform="rotate(305)"/>
-        <path id="min" d="M-4.500 22L-3.300-88H3.300L4.500 22z" fill="#141414" transform="rotate(54)"/>
-        <g id="sec" fill="#e0271b" transform="rotate(200)"><path d="M-1.400 30L-.900-60H.900L1.400 30z"/><circle cy="-60" r="8.500"/><circle r="4"/></g>
-      </svg>
-    </div>
-  </header>
-</div>
+  </div>
+</header>
 
-<main>
-<section class="band work" id="editor" aria-label="Try unmoment">
+<main class="wrap">
+<section id="editor" aria-label="Conversion playground">
   <div class="desk">
-    <div class="top" role="group" aria-label="Examples">
-      <button type="button" id="ex-0" aria-pressed="true">Reading any date</button>
-      <button type="button" id="ex-1" aria-pressed="false">Doing the math</button>
-      <button type="button" id="ex-2" aria-pressed="false">Time zones</button>
-      <button type="button" id="ex-3" aria-pressed="false">Storing a date</button>
+    <div class="toolbar">
+      <h2><svg class="icon" aria-hidden="true"><use href="#code"/></svg>Playground</h2>
+      <div class="choose">
+        <select id="example" aria-label="Load example">
+          <option value="0">Date math</option>
+          <option value="1">Formatting</option>
+          <option value="2">Time zones</option>
+          <option value="3">Storage</option>
+          <option value="-1" disabled>Your code</option>
+        </select>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+      <div class="modes" role="group" aria-label="Code view">
+        <button id="split" type="button" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>Split</button>
+        <button id="diff" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M8 3v8m4 6h8"/></svg>Diff</button>
+      </div>
     </div>
-    <div class="panes">
+    <div class="panes" id="panes">
       <div class="pane">
-        <header><label for="before">Your Moment code</label><button type="button" id="clear">Clear</button></header>
-        <div class="scroll"><div class="edit"><pre aria-hidden="true"><code id="paint"></code></pre><textarea id="before" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">import moment from 'moment';
+        <header><label for="before">Moment.js</label><button type="button" id="clear">Clear</button></header>
+        <div class="scroll"><div class="edit"><pre aria-hidden="true"><code id="paint"></code></pre><textarea id="before" aria-describedby="status" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" placeholder="Paste your Moment.js code here">import moment from 'moment';
 
-export function dueLabel(invoice) {
-  const due = moment(invoice.dueDate);
-  if (!due.isValid()) return 'No date';
-  if (due.isBefore(moment(), 'day')) {
-    return `Late since ${due.format('MMMM Do')}`;
-  }
-  return `Due ${due.fromNow()}`;
+export function trialPeriod() {
+  const start = moment();
+  const end = start.clone().add(14, 'days');
+
+  return {
+    startsAt: start.valueOf(),
+    endsAt: end.valueOf(),
+  };
 }</textarea></div></div>
       </div>
       <div class="pane">
-        <header><h2>With Temporal</h2><button type="button" id="copy-after">Copy</button></header>
-        <div class="scroll" tabindex="0" role="region" aria-label="Converted code"><pre id="after"><code>import { formatDate, fromNow, isBefore, toZoned } from 'unmoment-runtime';
+        <header>
+          <h3>Temporal</h3>
+          <button type="button" id="copy-after" aria-live="polite"><svg class="icon" aria-hidden="true"><use href="#clipboard"/></svg><span>Copy</span></button>
+        </header>
+        <div class="scroll" tabindex="0" role="region" aria-label="Converted code"><pre id="after"><code>export function trialPeriod() {
+  const start = Temporal.Now.zonedDateTimeISO();
+  const end = start.add({ days: 14 });
 
-export function dueLabel(invoice) {
-  const due = toZoned(invoice.dueDate);
-  if (due === null) return 'No date';
-  if (isBefore(due, Date.now(), 'day')) {
-    return `Late since ${formatDate(due, 'MMMM Do')}`;
-  }
-  return `Due ${fromNow(due)}`;
+  return {
+    startsAt: start.epochMilliseconds,
+    endsAt: end.epochMilliseconds,
+  };
 }</code></pre></div>
       </div>
     </div>
-  </div>
-  <div class="under">
-    <p id="status" role="status">Type or paste your own code on the left. This is the real converter, and your code stays in your browser.</p>
-    <div>
-      <label><input type="checkbox" id="plain">Plain Temporal only</label>
-      <label><input type="checkbox" id="polyfill">Import the polyfill</label>
+    <div id="changes" hidden>
+      <header><h3>Changes</h3><span id="counts"></span><button type="button" id="copy-diff" aria-live="polite"><svg class="icon" aria-hidden="true"><use href="#clipboard"/></svg><span>Copy output</span></button></header>
+      <div class="scroll" tabindex="0" role="region" aria-label="Removed and added lines"><pre><code id="patch"></code></pre></div>
     </div>
+    <div class="under">
+      <p id="status" role="status">Edit the example or paste your own code.</p>
+      <div>
+        <label><input type="checkbox" id="plain">Plain Temporal only</label>
+        <label><input type="checkbox" id="polyfill">Import polyfill</label>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to convert your own code.</noscript>
+  </div>
+  <p class="privacy"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Runs locally in your browser. Your code stays private.</p>
+</section>
+<div class="guide">
+  <aside>
+    <nav aria-label="Guide">
+      <h2>Guide</h2>
+      <a href="#results">Coverage</a>
+      <a href="#checks">Invalid dates</a>
+      <a href="#lookup">API reference</a>
+      <a href="#use">CLI setup</a>
+      <a href="#limits">Limitations</a>
+      <a href="#questions">FAQ</a>
+      <a href="#editor">↑ Back to playground</a>
+    </nav>
+  </aside>
+  <div class="content">
+<section id="results">
+  <h2>Migration coverage</h2>
+  <p class="sub">We ran unmoment on 1,729 Moment calls in 24 randomly selected open source projects.</p>
+  <div class="coverage">
+    <div class="ring"><strong>92%</strong><span>no longer need<br>Moment.js</span></div>
+    <ul>
+      <li><b>82%</b><div><h3>Converted to Temporal</h3><p>Uses native Temporal or a helper that handles unexpected inputs.</p></div></li>
+      <li><b>10%</b><div><h3>Using the compatibility layer</h3><p>Keeps Moment’s interface through <code>unmoment-runtime</code>.</p></div></li>
+      <li><b>8%</b><div><h3>Still on Moment</h3><p>Depends on shared Moment objects or unsupported plugins.</p></div></li>
+    </ul>
   </div>
 </section>
 
-<section class="band" id="results" style="padding-top:0">
-  <h2>9 in 10 calls no longer need Moment</h2>
-  <p class="sub">Measured on 1,729 Moment calls in 24 open source projects, picked at random. Each mark is 1% of them.</p>
-  <div class="ticks" role="img" aria-label="82% become Temporal dates, 10% run on the stand-in, 8% stay on Moment"><i style="--n:82;--t:var(--ink)"></i><i style="--n:10;--t:var(--hot)"></i><i style="--n:8;--t:var(--note)"></i></div>
-  <div class="three">
-    <div style="--t:var(--ink)"><b>82%</b><h3>Become Temporal dates</h3><p>Plain Temporal where nothing can go wrong. Otherwise a small helper function that gives the same answer as Moment.</p></div>
-    <div style="--t:var(--hot)"><b>10%</b><h3>Run on a stand-in</h3><p>Dates that go into a store, class or database keep Moment's interface, without Moment behind it. You can still uninstall Moment.</p></div>
-    <div style="--t:var(--note)"><b>8%</b><h3>Stay on Moment</h3><p>These projects use a library that shares Moment with them, or a plugin unmoment doesn't have yet.</p></div>
-  </div>
-</section>
-
-<section class="band night" id="checks">
-  <h2>The odd dates still work</h2>
-  <p class="sub">Moment accepts almost anything, and Temporal throws. A simple search and replace would crash on real data, so unmoment keeps the answers you had.</p>
+<section id="checks">
+  <h2>Invalid dates and missing values</h2>
+  <p class="sub">Moment accepts inputs that Temporal rejects. The runtime handles missing values, invalid dates and strings in other formats so you can keep your existing checks.</p>
   <table class="odd">
     <thead><tr><th>What your code gets</th><th>Moment</th><th>Temporal by itself</th><th>After unmoment</th></tr></thead>
     <tbody>
@@ -287,14 +201,14 @@ export function dueLabel(invoice) {
   </table>
   <div class="proof">
     <div><b>3,931 of 3,944</b><p>of Moment's own tests pass on the stand-in. The other 13 test Moment's internals.</p></div>
-    <div><b>2,284</b><p>tests of our own, many of them running next to the real Moment.</p></div>
+    <div><b>2,294</b><p>tests of our own, many of them running next to the real Moment.</p></div>
     <div><b>4,000</b><p>random programs that must end with the same dates on the stand-in as on Moment.</p></div>
   </div>
 </section>
 
-<section class="band board" id="lookup">
-  <h2>What becomes what</h2>
-  <p class="sub">unmoment picks plain Temporal when the code shows that the date is valid, and a helper from <code>unmoment-runtime</code> when it could be anything.</p>
+<section id="lookup">
+  <h2>API reference</h2>
+  <p class="sub">Compare common Moment calls with their replacements. For dates that might be invalid, unmoment uses helpers from <code>unmoment-runtime</code>.</p>
   <div class="pair">
     <div><h3>Plain Temporal</h3><table><tbody>
       <tr><td><code>moment()</code></td><td><code>Temporal.Now.zonedDateTimeISO()</code></td></tr>
@@ -315,25 +229,23 @@ export function dueLabel(invoice) {
   </div>
 </section>
 
-<section class="band" id="use">
-  <h2>Convert a whole project</h2>
-  <p class="sub">unmoment isn't on npm yet, so for now you run it from its source. You need Node.js 22 or newer.</p>
+<section id="use">
+  <h2>CLI setup</h2>
+  <p class="sub">It runs with npm, pnpm, Yarn or Bun. You need Node.js 18 or newer, and 20.19 or newer for the converted code.</p>
   <div class="steps">
     <div>
-      <h3>Build it once</h3>
-      <div class="box"><header><button type="button" id="copy-build">Copy</button></header><pre tabindex="0"><code>git clone https://github.com/lukaarakic/unmoment
-cd unmoment
-npm install
-npm run build
-npm pack -w unmoment-runtime</code></pre></div>
-      <h3>Commit your work, then run it in your project</h3>
-      <div class="box"><header><button type="button" id="copy-run">Copy</button></header><pre tabindex="0"><code>node ../unmoment/bin/unmoment.js src --polyfill
-npm install temporal-polyfill
-npm install ../unmoment/unmoment-runtime-0.1.0.tgz</code></pre></div>
-      <p class="small">This expects your project in a folder next to <code>unmoment</code>. Afterwards, search for <code>TODO(unmoment)</code> to see what was left, and why.</p>
+      <h3>1. Preview the changes</h3>
+      <p class="small">In your app’s root folder, use <code>--dry</code> to see the proposed edits without writing any files.</p>
+      <div class="box"><header><span>Terminal</span><button type="button" id="copy-dry" aria-live="polite">Copy</button></header><pre tabindex="0"><code>npx unmoment-cli src --polyfill --dry</code></pre></div>
+      <h3>2. Commit your work, then convert</h3>
+      <div class="box"><header><span>Terminal</span><button type="button" id="copy-run" aria-live="polite">Copy</button></header><pre tabindex="0"><code>npx unmoment-cli src --polyfill</code></pre></div>
+      <p class="small">Or <code>pnpm dlx unmoment-cli</code>, <code>yarn dlx unmoment-cli</code> or <code>bunx unmoment-cli</code>, with the same options.</p>
+      <h3>3. Add what the new code uses</h3>
+      <div class="box"><header><span>Terminal</span><button type="button" id="copy-install" aria-live="polite">Copy</button></header><pre tabindex="0"><code>npm install unmoment-runtime temporal-polyfill</code></pre></div>
+      <p class="small">Run your tests and search for <code>TODO(unmoment)</code> to review the calls that still need your attention.</p>
     </div>
     <div>
-      <h3>Options</h3>
+      <h3>CLI options</h3>
       <dl>
         <div><dt><code>--dry</code></dt><dd>Show the changes without writing them.</dd></div>
         <div><dt><code>--polyfill</code></dt><dd>Import Temporal from <code>temporal-polyfill</code>, for places that don't have it yet.</dd></div>
@@ -346,8 +258,8 @@ npm install ../unmoment/unmoment-runtime-0.1.0.tgz</code></pre></div>
   </div>
 </section>
 
-<section class="band limits" id="limits">
-  <h2>What it leaves for you</h2>
+<section id="limits">
+  <h2>Limitations</h2>
   <ul>
     <li><h3>Less common plugins</h3><p><code>moment-range</code>, <code>moment-duration-format</code>, <code>moment-business-days</code>, <code>moment-precise-range-plugin</code> and <code>moment-jalaali</code> work without Moment. With others, the project stays on Moment.</p></li>
     <li><h3>Libraries that share Moment with you</h3><p>With <code>react-dates</code>, antd 4 and older, and others like them, the project stays on Moment.</p></li>
@@ -355,22 +267,25 @@ npm install ../unmoment/unmoment-runtime-0.1.0.tgz</code></pre></div>
     <li><h3>Templates and fake Moments</h3><p>In Vue and Svelte files, only the scripts are converted. Tests that replace Moment with a fake need a new way to set the time.</p></li>
   </ul>
 </section>
-<section class="band limits" id="questions">
+<section id="questions">
   <h2>Common questions</h2>
-  <ul>
-    <li><h3>How do I migrate from Moment.js to Temporal?</h3><p>Run unmoment on your project. It rewrites the Moment calls it can prove safe and marks the rest with a <code>TODO(unmoment)</code> comment that says why. Then go through those comments by hand. The <a href="#use">steps are above</a>.</p></li>
-    <li><h3>Is Moment.js deprecated?</h3><p>It still works, but it is in maintenance mode. Its authors call it a legacy project and <a href="https://momentjs.com/docs/#/-project-status/">advise against using it in new projects</a>. Temporal is the date API that is now built into JavaScript.</p></li>
-    <li><h3>Which browsers support Temporal?</h3><p>Chrome and Edge from version 144, Firefox from 139, and Node.js from 26 have it built in. For others, such as Safari on iPhone, use <code style="white-space:nowrap">--polyfill</code>, which adds <code>temporal-polyfill</code> to the converted files.</p></li>
-    <li><h3>Can I uninstall Moment afterwards?</h3><p>Usually, yes. What can't become Temporal runs on a stand-in that comes with unmoment. A project keeps Moment if it uses a library that shares Moment objects with it, or a plugin unmoment doesn't have, and unmoment tells you so.</p></li>
-    <li><h3>Is the converted code slower?</h3><p>No, it is about four times faster than Moment. Over eight common jobs, unmoment's helpers take 0.22 of Moment's time and the stand-in 0.23, against 0.52 for date-fns and 0.55 for Day.js. Measured in Node.js 26, and you can <a href="https://github.com/lukaarakic/unmoment#how-fast-the-result-is">run it yourself</a>.</p></li>
-    <li><h3>Is my code sent anywhere?</h3><p>No. The editor on this page converts your code in your browser, and the command line tool runs on your own computer.</p></li>
-  </ul>
+  <div>
+    <details><summary>How do I migrate from Moment.js to Temporal?</summary><p>Run <code>npx unmoment-cli src --polyfill</code> in your project. It rewrites the Moment calls it can prove safe and marks the rest with a <code>TODO(unmoment)</code> comment that says why. Then go through those comments by hand. The <a href="#use">steps are above</a>.</p></details>
+    <details><summary>Is Moment.js deprecated?</summary><p>It still works, but it is in maintenance mode. Its authors call it a legacy project and <a href="https://momentjs.com/docs/#/-project-status/">advise against using it in new projects</a>. Temporal is the date API that is now built into JavaScript.</p></details>
+    <details><summary>Which browsers support Temporal?</summary><p>Chrome and Edge from version 144, Firefox from 139, and Node.js from 26 have it built in. Check <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal#browser_compatibility">browser compatibility on MDN</a> for your target versions. If any lack Temporal, use <code>--polyfill</code> and install <code>temporal-polyfill</code>.</p></details>
+    <details><summary>Can I uninstall Moment afterwards?</summary><p>Usually, yes. What can't become Temporal runs on a stand-in that comes with unmoment. A project keeps Moment if it uses a library that shares Moment objects with it, or a plugin unmoment doesn't have, and unmoment tells you so.</p></details>
+    <details><summary>Is the converted code slower?</summary><p>No, it was about four times faster than Moment. In our <a href="https://github.com/lukaarakic/unmoment#how-fast-the-result-is">Node.js 26 benchmark</a>, the helpers took 22% of the time Moment took, and the stand-in took 23%. Those figures are averages across eight operations. Performance depends on which operations your app uses.</p></details>
+    <details><summary>Is my code sent anywhere?</summary><p>No. The editor on this page converts your code in your browser, and the command line tool runs on your own computer.</p></details>
+  </div>
 </section>
+  </div>
+</div>
 </main>
 
-<footer class="band night"><div>
-  <strong>unmoment</strong>
-  <p>Open source, MIT license.</p>
+<footer><div class="wrap">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#brand"/></svg>unmoment</a>
+  <p>Open source under the MIT license.</p>
+  <a href="#editor">Converter</a>
   <a href="https://github.com/lukaarakic/unmoment">Source code</a>
   <a href="https://github.com/lukaarakic/unmoment/blob/main/CONTRIBUTING.md">Contribute</a>
   <a href="https://github.com/lukaarakic/unmoment/issues">Report a problem</a>
@@ -381,16 +296,16 @@ npm install ../unmoment/unmoment-runtime-0.1.0.tgz</code></pre></div>
   const $ = (id) => document.getElementById(id);
 
   const examples = [
-    $('before').value,
+    $('before').defaultValue,
     `import moment from 'moment';
 
-export function trial() {
-  const end = moment().add(14, 'days');
-  return {
-    endsAt: end.toISOString(),
-    month: end.month(),
-    left: end.diff(moment(), 'hours'),
-  };
+export function dueLabel(invoice) {
+  const due = moment(invoice.dueDate);
+  if (!due.isValid()) return 'No date';
+  if (due.isBefore(moment(), 'day')) {
+    return 'Late since ' + due.format('MMMM Do');
+  }
+  return 'Due ' + due.fromNow();
 }`,
     `import moment from 'moment-timezone';
 
@@ -411,101 +326,216 @@ export const load = (order) => ({
 });`,
   ];
 
+  // Color only escaped text. Input and output use the same numbered lines.
   const escape = (text) => text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  const color = (line) =>
-    line.replace(/(\/\/.*)|('[^'\n]*'|"[^"\n]*"|`[^`\n]*`)|\b(import|from|export|default|function|const|let|var|return|if|else|new|for|of|in|class|async|await|null|true|false|undefined)\b|[\s\S]/g, (all, note, text, key) =>
-      note ? `<span class="c">${escape(note)}</span>` : text ? `<span class="s">${escape(text)}</span>` : key ? `<span class="k">${key}</span>` : escape(all));
+  const color = (line) => escape(line).replace(
+    /(\/\/.*)|('[^'\n]*'|"[^"\n]*"|`[^`\n]*`)|\b(import|from|export|default|function|const|let|var|return|if|else|new|for|of|in|class|async|await|null|true|false|undefined)\b|(\b\d+\b)|\b\w+(?=\()/g,
+    (token, note, text, key, number) => `<span class="${note ? 'c' : text ? 's' : key ? 'k' : number ? 'n' : 'f'}">${token}</span>`
+  );
+  const lines = (code, original) => code.split('\n').map((line) => {
+    const changed = original && line.trim() && !original.has(line.trim());
+    return `<span class="l${changed ? ' new' : ''}">${color(line)}</span>`;
+  }).join('');
 
-  // The textarea is see-through, and its colored text is right behind it.
-  const paint = () => ($('paint').innerHTML = $('before').value.split('\n').map(color).join('\n') + '\n');
-  const showAfter = (code) => {
-    const old = new Set($('before').value.split('\n').map((line) => line.trim()));
-    $('after').dataset.code = code;
-    $('after').firstElementChild.innerHTML = code.split('\n').map((line) => `<span class="l${old.has(line.trim()) ? '' : ' new'}">${color(line)}</span>`).join('');
+  const before = $('before');
+  const after = $('after');
+  const paint = () => ($('paint').innerHTML = lines(before.value));
+  // Match unchanged lines in order. Bound the table for large pasted files.
+  const compare = (source, output) => {
+    const a = source.split('\n');
+    const b = output.split('\n');
+    const rows = [];
+    let i = 0, j = 0, m = a.length, n = b.length;
+    while (i < m && j < n && a[i] === b[j]) {
+      rows.push([' ', a[i++]]);
+      j++;
+    }
+    while (m > i && n > j && a[m - 1] === b[n - 1]) {
+      m--;
+      n--;
+    }
+    const width = n - j + 1;
+    const size = width * (m - i + 1);
+    // For oversized diffs, show the changed block as a single replacement.
+    const lengths = size <= 1000000 ? new Uint32Array(size) : null;
+    const at = (x, y) => (x - i) * width + y - j;
+    if (lengths) {
+      for (let x = m - 1; x >= i; x--) {
+        for (let y = n - 1; y >= j; y--) {
+          const k = at(x, y);
+          lengths[k] = a[x] === b[y] ? lengths[k + width + 1] + 1 : Math.max(lengths[k + width], lengths[k + 1]);
+        }
+      }
+    }
+    let k = 0;
+    while (i < m || j < n) {
+      if (i < m && j < n && a[i] === b[j]) {
+        rows.push([' ', a[i++]]);
+        j++;
+        k += width + 1;
+      } else if (j === n || (i < m && (!lengths || lengths[k + width] >= lengths[k + 1]))) {
+        rows.push(['-', a[i++]]);
+        k += width;
+      } else {
+        rows.push(['+', b[j++]]);
+        k++;
+      }
+    }
+    while (i < a.length) rows.push([' ', a[i++]]);
+    return rows;
   };
 
-  // The converter is only downloaded once someone uses the editor.
+  const renderDiff = () => {
+    const code = after.dataset.code;
+    const rows = code ? compare(before.value, code) : [];
+    const added = rows.filter(([sign]) => sign === '+').length;
+    const removed = rows.filter(([sign]) => sign === '-').length;
+    $('counts').textContent = code ? `+${added}  −${removed}` : '';
+    $('patch').innerHTML = rows.map(([sign, line]) => {
+      const kind = sign === '+' ? 'new' : sign === '-' ? 'removed' : '';
+      return `<span class="l ${kind}">${sign}  ${color(line)}</span>`;
+    }).join('');
+  };
+  const setDiff = (enabled) => {
+    $('panes').hidden = enabled;
+    $('changes').hidden = !enabled;
+    $('split').setAttribute('aria-pressed', String(!enabled));
+    $('diff').setAttribute('aria-pressed', String(enabled));
+    if (enabled) renderDiff();
+  };
+  $('split').addEventListener('click', () => setDiff(false));
+  $('diff').addEventListener('click', () => setDiff(true));
+  const showAfter = (code) => {
+    const original = code && new Set(before.value.split('\n').map((line) => line.trim()));
+    after.dataset.code = code;
+    after.firstElementChild.innerHTML = code ? lines(code, original) : '';
+    $('copy-after').disabled = $('copy-diff').disabled = !code;
+    if (!$('changes').hidden) renderDiff();
+  };
+  const say = (text, error = false) => {
+    $('status').classList.toggle('error', error);
+    $('status').textContent = text;
+  };
+
   let worker = null;
   let latest = 0;
   let timer = 0;
-  const say = (text) => ($('status').textContent = text);
-  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const start = () => {
-    if (worker) return;
-    worker = new Worker('converter.js');
-    worker.onerror = () => {
-      worker = null;
-      say("The converter couldn't be loaded. Check your connection and try again.");
-    };
-    worker.onmessage = ({ data }) => {
-      if (data.id !== latest) return;
-      if (data.error) return say(`This code can't be read yet: ${data.error}`);
-      showAfter(data.code);
-      const comments = (data.code.match(/TODO\(unmoment\)/g) ?? []).length;
-      if (!$('before').value.trim()) say('Type or paste your own code on the left.');
-      else if (data.code === $('before').value) say(data.needsMoment ? `Nothing was changed, because ${data.needsMoment}.` : 'Nothing to convert here. unmoment looks for code that imports or requires Moment.');
-      else if (!data.converted && data.code.includes('unmoment-runtime/')) say('These stay Moment-style objects, but without Moment behind them. Moment itself can go.');
-      else say(`Converted ${count(data.converted, 'expression', 'expressions')}, and left ${comments ? count(comments, 'comment', 'comments') : 'nothing'} for you to look at.${data.needsMoment ? ` It still needs Moment, because ${data.needsMoment}.` : ''}`);
-    };
+  const count = (n, singular) => `${n} ${singular}${n === 1 ? '' : 's'}`;
+  const receive = ({ data }) => {
+    if (data.id !== latest) return;
+    if (data.error) return say(`Check the input. ${data.error}`, true);
+    showAfter(data.code);
+    if (data.code === before.value) {
+      return say(data.needsMoment ? `No changes because ${data.needsMoment}.` : 'No changes. Make sure your snippet imports or requires Moment.');
+    }
+    const comments = (data.code.match(/TODO\(unmoment\)/g) ?? []).length;
+    const result = !data.converted && data.code.includes('unmoment-runtime/')
+      ? 'The runtime keeps the Moment interface.'
+      : `Converted ${count(data.converted, 'expression')}.`;
+    const review = comments ? ` Review ${count(comments, 'comment')}.` : '';
+    say(result + review + (data.needsMoment ? ` Still needs Moment because ${data.needsMoment}.` : ''));
+  };
+  const unavailable = () => {
+    worker?.terminate();
+    worker = null;
+    say("Couldn't load the converter. Check your connection and edit the code to retry.", true);
   };
   const convert = () => {
-    if (!worker) say('Loading the converter…');
-    start();
-    worker.postMessage({ id: ++latest, source: $('before').value, options: { helpers: !$('plain').checked, polyfill: $('polyfill').checked } });
+    try {
+      if (!worker) {
+        worker = new Worker('converter.js');
+        worker.onerror = unavailable;
+        worker.onmessage = receive;
+      }
+      worker.postMessage({
+        id: latest,
+        source: before.value,
+        options: { helpers: !$('plain').checked, polyfill: $('polyfill').checked },
+      });
+    } catch {
+      unavailable();
+    }
   };
-  const press = (i) => examples.forEach((_, n) => $(`ex-${n}`).setAttribute('aria-pressed', String(n === i)));
-
-  examples.forEach((code, i) =>
-    $(`ex-${i}`).addEventListener('click', () => {
-      press(i);
-      $('before').value = code;
-      paint();
-      convert();
-    }));
-  $('before').addEventListener('focus', start);
-  $('before').addEventListener('input', () => {
-    press(-1);
-    paint();
+  const update = (delay = 0) => {
+    // Invalidate a pending reply immediately, including while typing is debounced.
+    latest++;
     clearTimeout(timer);
-    timer = setTimeout(convert, 200);
+    showAfter('');
+    if (!before.value.trim()) return say('Paste your Moment.js code to get started.');
+    say(worker ? 'Converting…' : 'Loading the converter…');
+    timer = setTimeout(convert, delay);
+  };
+  // Keep the user's draft in memory while they explore the examples.
+  const picker = $('example');
+  let draft = '';
+  const saveDraft = () => {
+    draft = before.value;
+    picker.options[4].disabled = false;
+    picker.value = '-1';
+  };
+  picker.addEventListener('change', () => {
+    before.value = examples[picker.value] ?? draft;
+    paint();
+    for (const pane of document.querySelectorAll('.scroll')) pane.scrollTo(0, 0);
+    update();
+  });
+  before.addEventListener('input', () => {
+    saveDraft();
+    paint();
+    update(200);
   });
   $('clear').addEventListener('click', () => {
-    press(-1);
-    $('before').value = '';
+    before.value = '';
+    saveDraft();
     paint();
-    convert();
-    $('before').focus();
+    update();
+    before.focus();
   });
-  for (const id of ['plain', 'polyfill']) $(id).addEventListener('change', convert);
-  // Browsers can bring back typed text and ticked boxes when a page is reloaded.
-  $('before').value = examples[0];
-  $('plain').checked = $('polyfill').checked = false;
-  paint();
-  showAfter($('after').textContent);
+  for (const id of ['plain', 'polyfill']) $(id).addEventListener('change', () => update());
 
-  const copy = (id, text) =>
-    $(id).addEventListener('click', async () => {
+  // A restored form must not offer the static example as the user's result.
+  paint();
+  if (before.value === before.defaultValue && !$('plain').checked && !$('polyfill').checked) {
+    picker.value = '0';
+    showAfter(after.textContent);
+  } else {
+    saveDraft();
+    update();
+  }
+
+  const copy = (button, text) => {
+    const label = button.querySelector('span') || button;
+    let reset;
+    button.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(text());
-        $(id).textContent = 'Copied';
+        label.textContent = 'Copied';
       } catch {
-        $(id).textContent = 'Select the text to copy';
+        label.textContent = 'Select text to copy';
       }
-      setTimeout(() => ($(id).textContent = 'Copy'), 2000);
+      clearTimeout(reset);
+      reset = setTimeout(() => (label.textContent = 'Copy'), 2000);
     });
-  copy('copy-after', () => $('after').dataset.code);
-  for (const id of ['copy-build', 'copy-run']) copy(id, () => $(id).closest('.box').querySelector('code').textContent);
-
-  const turn = (id, degrees) => $(id).setAttribute('transform', `rotate(${degrees})`);
-  const tick = () => {
-    const now = new Date();
-    const minutes = now.getMinutes() + now.getSeconds() / 60;
-    turn('sec', now.getSeconds() * 6);
-    turn('min', minutes * 6);
-    turn('hour', (now.getHours() % 12) * 30 + minutes / 2);
   };
-  tick();
-  setInterval(() => document.hidden || tick(), 1000);
+  copy($('copy-after'), () => after.dataset.code);
+  copy($('copy-diff'), () => after.dataset.code);
+  for (const box of document.querySelectorAll('.box')) {
+    copy(box.querySelector('button'), () => box.querySelector('code').textContent);
+  }
+
+  const links = [...document.querySelectorAll('aside a')];
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        for (const link of links) {
+          if (link.hash === '#' + entry.target.id) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        }
+      }
+    }, { rootMargin: '0px 0px -65% 0px' });
+    for (const section of document.querySelectorAll('.content section')) observer.observe(section);
+  }
 }
 </script>
 </body>
