@@ -204,7 +204,7 @@ export function dueLabel(invoice) {
 export function dueLabel(invoice) {
   const due = toZoned(invoice.dueDate);
   if (due === null) return 'No date';
-  if (isBefore(due, Temporal.Now.zonedDateTimeISO(), 'day')) {
+  if (isBefore(due, Date.now(), 'day')) {
     return `Late since ${formatDate(due, 'MMMM Do')}`;
   }
   return `Due ${fromNow(due)}`;
@@ -227,7 +227,7 @@ export function dueLabel(invoice) {
   <div class="ticks" role="img" aria-label="82% become Temporal dates, 10% run on the stand-in, 8% stay on Moment"><i style="--n:82;--t:var(--ink)"></i><i style="--n:10;--t:var(--hot)"></i><i style="--n:8;--t:var(--note)"></i></div>
   <div class="three">
     <div style="--t:var(--ink)"><b>82%</b><h3>Become Temporal dates</h3><p>Plain Temporal where nothing can go wrong. Otherwise a small helper function that gives the same answer as Moment.</p></div>
-    <div style="--t:var(--hot)"><b>10%</b><h3>Run on a stand-in</h3><p>Dates that go into a store, class or database keep Moment's interface, with Temporal inside. You can still uninstall Moment.</p></div>
+    <div style="--t:var(--hot)"><b>10%</b><h3>Run on a stand-in</h3><p>Dates that go into a store, class or database keep Moment's interface, without Moment behind it. You can still uninstall Moment.</p></div>
     <div style="--t:var(--note)"><b>8%</b><h3>Stay on Moment</h3><p>These projects use a library that shares Moment with them, or a plugin unmoment doesn't have yet.</p></div>
   </div>
 </section>
@@ -246,7 +246,7 @@ export function dueLabel(invoice) {
   </table>
   <div class="proof">
     <div><b>3,931 of 3,944</b><p>of Moment's own tests pass on the stand-in. The other 13 test Moment's internals.</p></div>
-    <div><b>2,280</b><p>tests of our own, many of them running next to the real Moment.</p></div>
+    <div><b>2,284</b><p>tests of our own, many of them running next to the real Moment.</p></div>
     <div><b>4,000</b><p>random programs that must end with the same dates on the stand-in as on Moment.</p></div>
   </div>
 </section>
@@ -392,7 +392,7 @@ export const load = (order) => ({
       const comments = (data.code.match(/TODO\(unmoment\)/g) ?? []).length;
       if (!$('before').value.trim()) say('Type or paste your own code on the left.');
       else if (data.code === $('before').value) say(data.needsMoment ? `Nothing was changed, because ${data.needsMoment}.` : 'Nothing to convert here. unmoment looks for code that imports or requires Moment.');
-      else if (!data.converted && data.code.includes('unmoment-runtime/')) say('These stay Moment-style objects, but with Temporal inside. Moment itself can go.');
+      else if (!data.converted && data.code.includes('unmoment-runtime/')) say('These stay Moment-style objects, but without Moment behind them. Moment itself can go.');
       else say(`Converted ${count(data.converted, 'expression', 'expressions')}, and left ${comments ? count(comments, 'comment', 'comments') : 'nothing'} for you to look at.${data.needsMoment ? ` It still needs Moment, because ${data.needsMoment}.` : ''}`);
     };
   };

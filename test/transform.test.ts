@@ -45,7 +45,7 @@ describe('formatting', () => {
     expect(transform.default({ path: '/nowhere/x.js', source }, { jscodeshift } as any, { helpers: false })).toBe([
       'const moment = require("moment")',
       'const  odd   = { a:1,\tb : 2 }',
-      'const x = !(Temporal.Now.zonedDateTimeISO().epochMilliseconds < new Date( 0 ).getTime()) // why',
+      'const x = !(Date.now() < new Date( 0 ).getTime()) // why',
       '// TODO(unmoment): a comment inside this chain would be lost.',
       'const y = moment() /* lost? */ .unix()',
       'const z = Temporal.Now.zonedDateTimeISO().add({ days: 1 }).year',
@@ -154,7 +154,7 @@ describe('plugins of Moment', () => {
       ...source.slice(3, 5),
       '// TODO(unmoment): .format() of a duration is not converted yet.',
       source[5],
-      'export const now = Temporal.Now.zonedDateTimeISO().epochMilliseconds;',
+      'export const now = Date.now();',
     ].join('\n'));
     expect(run(source.join('\n'), { polyfill: true })).toContain("'unmoment-runtime/plugins/moment-range-polyfilled'");
     expect(run(source.join('\n'), { 'keep-moment': true })).toContain("'moment-range'");

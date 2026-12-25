@@ -1,6 +1,6 @@
 import { english, language, settings } from './language.js';
 import { tokensOf, unitValues } from './names.js';
-import { toInt } from './temporal.js';
+import { inRange, toInt } from './temporal.js';
 import { ISO_WEEK, dayOfYearFromWeek, daysInMonth, daysInYear, localeWeek, weekOfYear, weeksInYear } from './weeks.js';
 
 /**
@@ -25,8 +25,8 @@ export interface Reader {
   toMs: (parts: number[], utc: boolean) => number;
 }
 
-/** `offset` is the one written in the text, in minutes. */
-export interface Parsed { ms: number; offset?: number; format?: Format; flags?: Flags }
+/** `offset` is the one written in the text, in minutes. `common` says that `commonDate` read it. */
+export interface Parsed { ms: number; offset?: number; format?: Format; flags?: Flags; common?: boolean }
 
 /** What was wrong with a text, as Moment's `parsingFlags()` tells it. */
 export interface Flags {
@@ -167,6 +167,115 @@ export function parseObject(object: object, reader: Reader): Parsed {
   const values = [v.year, v.month, v.day === undefined ? v.date : v.day, v.hour, v.minute, v.second, v.millisecond];
   const state = newState(reader, values.map((n) => n && parseInt(n, 10)));
   return { ms: assemble(state, reader), flags: state.flags };
+}
+
+// ---- Text written the usual way ----
+
+const milliseconds = (digits: string) => toInt(Number(`0.${digits}`) * 1000);
+
+/** The number in two digits of a text, or NaN. */
+function two(text: string, at: number): number {
+  const [tens, ones] = [text.charCodeAt(at) - 48, text.charCodeAt(at + 1) - 48];
+  return tens >= 0 && tens <= 9 && ones >= 0 && ones <= 9 ? tens * 10 + ones : NaN;
+}
+
+const [DASH, DOT, COLON, SPACE, T, Z, PLUS] = [...'-.: TZ+'].map((sign) => sign.charCodeAt(0));
+
+/**
+ * Reads text such as `2024-01-31T10:00:00.000Z` or `2024-01-31`, as most dates are written. This gives what the full
+ * reader below gives, only much faster. Null for anything that isn't written like this, or isn't a real date.
+ */
+export function commonDate(text: unknown, reader: Reader): Parsed | null {
+  if (typeof text !== 'string' || text.length < 10 || text.length > 29) return null;
+  const year = two(text, 0) * 100 + two(text, 2);
+  const month = two(text, 5) - 1;
+  const day = two(text, 8);
+  if (!(year >= 100) || text.charCodeAt(4) !== DASH || text.charCodeAt(7) !== DASH) return null;
+  let [hour, minute, second, ms] = [0, 0, 0, 0];
+  let offset: number | undefined;
+  let at = 10;
+  if (text.length > 10) {
+    const separator = text.charCodeAt(10);
+    if ((separator !== T && separator !== SPACE) || text.charCodeAt(13) !== COLON) return null;
+    hour = two(text, 11);
+    minute = two(text, 14);
+    at = 16;
+    if (text.charCodeAt(at) === COLON) {
+      second = two(text, 17);
+      at = 19;
+      if (text.charCodeAt(at) === DOT) {
+        const last = text.charCodeAt(22) - 48;
+        ms = last >= 0 && last <= 9 ? two(text, 20) * 10 + last : NaN;
+        at = 23;
+      }
+    }
+    const sign = text.charCodeAt(at);
+    if (sign === Z) {
+      offset = 0;
+      at += 1;
+    } else if ((sign === PLUS || sign === DASH) && text.charCodeAt(at + 3) === COLON) {
+      const [hours, minutes] = [two(text, at + 1), two(text, at + 4)];
+      offset = (hours * 60 + minutes) * (sign === DASH ? -1 : 1) || 0;
+      if (Number.isNaN(hours) || !(minutes < 60) || offset < -720 || offset > 840) return null;
+      at += 6;
+    }
+  }
+  if (at !== text.length || !inRange(year, month, day, hour, minute, second, ms)) return null;
+  if (offset === undefined) return { ms: reader.toMs([year, month, day, hour, minute, second, ms], reader.utc), common: true };
+  return { ms: Date.UTC(year, month, day, hour, minute, second, ms) - offset * 60_000, offset, common: true };
+}
+
+/** The format Moment finds in a text that `commonDate` can read. */
+export function commonDateFormat(text: string): string {
+  const time = text.slice(11);
+  return 'YYYY-MM-DD' + (time && text[10] + 'HH:mm' + (time[5] === ':' ? ':ss' : '') + (time.includes('.') ? '.SSSS' : '') + (/[Z+-]/.test(time) ? 'Z' : ''));
+}
+
+const COMMON_TOKENS: Record<string, [part: number, pattern: string]> = {
+  YYYY: [0, '(\\d{4})'], MM: [1, '(\\d\\d)'], M: [1, '(\\d\\d?)'], DD: [2, '(\\d\\d)'], D: [2, '(\\d\\d?)'], HH: [3, '(\\d\\d)'], H: [3, '(\\d\\d?)'],
+  mm: [4, '(\\d\\d)'], ss: [5, '(\\d\\d)'], SSS: [6, '(\\d{3})'],
+};
+interface CommonFormat { pattern: RegExp; parts: number[]; loose: boolean }
+const commonFormats = new WeakMap<string[], CommonFormat | false>();
+
+/** A pattern for a format of plain numbers with signs in between, such as `DD/MM/YYYY HH:mm`. */
+function commonPattern(tokens: string[]): CommonFormat | false {
+  let known = commonFormats.get(tokens);
+  if (known !== undefined) return known;
+  known = false;
+  const parts: number[] = [];
+  let pattern = '';
+  let loose = false;
+  const fits = tokens.every((token, i) => {
+    const common = Object.hasOwn(COMMON_TOKENS, token) && COMMON_TOKENS[token];
+    if (!common) {
+      pattern += token === ' ' ? ' ' : `\\${token}`;
+      return /^[-\/.:, ]$/.test(token);
+    }
+    if (parts.includes(common[0])) return false;
+    parts.push(common[0]);
+    pattern += common[1];
+    // One or two digits: then the next token has to be a sign, to see where the number ends.
+    if (token.length === 1) loose = true;
+    return token.length > 1 || i === tokens.length - 1 || !Object.hasOwn(COMMON_TOKENS, tokens[i + 1]);
+  });
+  if (fits && [0, 1, 2].every((part) => parts.includes(part))) known = { pattern: new RegExp(`^${pattern}$`), parts, loose };
+  commonFormats.set(tokens, known);
+  return known;
+}
+
+/** Reads text that is written exactly as its format says. Null for anything else. */
+export function commonFormat(input: unknown, format: Format | Format[], reader: Reader): Parsed | null {
+  if (typeof input !== 'string' || typeof format !== 'string') return null;
+  const common = commonPattern(tokensOf(format));
+  const found = common && !(common.loose && reader.strict) && common.pattern.exec(input);
+  if (!found) return null;
+  const parts: [number, number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0, 0];
+  common.parts.forEach((part, i) => {
+    const digits = found[i + 1];
+    parts[part] = part === 6 ? milliseconds(digits) : Number(digits) - (part === 1 ? 1 : 0);
+  });
+  return parts[0] >= 100 && inRange(...parts) ? { ms: reader.toMs(parts, reader.utc), format } : null;
 }
 
 // ---- Strings with a format ----

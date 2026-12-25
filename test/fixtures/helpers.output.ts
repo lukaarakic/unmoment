@@ -10,7 +10,7 @@ export function label(date: string | null) {
 
 export function isLate(due: Date, format: string) {
   const formatDate = (text: string) => text.trim();
-  return isBefore(toZoned(due), Temporal.Now.zonedDateTimeISO(), 'day') ? formatDate(formatDate_(toZoned(due), format)) : '';
+  return isBefore(due, Date.now(), 'day') ? formatDate(formatDate_(due, format)) : '';
 }
 
 export function parse(text: string) {
@@ -21,5 +21,5 @@ export function parse(text: string) {
 export function snooze(until: string) {
   // TODO(unmoment): 'now' stays a Moment object: this chain changes 'now' in place and also uses the result. Use now.clone() if that was not intended.
   const now = moment();
-  return isBefore(toZoned(until), now.add(30, 'minutes'));
+  return isBefore(until, now.add(30, 'minutes'));
 }

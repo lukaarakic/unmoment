@@ -7,7 +7,7 @@ Move your code from Moment.js to the JavaScript [Temporal API](https://tc39.es/p
 See it on the [website](https://lukaarakic.github.io/unmoment/).
 
 Moment.js is in maintenance mode, and Temporal is now part of JavaScript. unmoment rewrites the Moment code it can prove
-safe to convert. The rest keeps working on a stand-in for Moment that is built on Temporal, with a `// TODO(unmoment):`
+safe to convert. The rest keeps working on a stand-in for Moment that comes with unmoment, with a `// TODO(unmoment):`
 comment that says why.
 
 - **82% of Moment calls became Temporal dates** in 24 projects picked at random, and 92% no longer needed Moment.
@@ -37,7 +37,7 @@ import { formatDate, fromNow, isBefore, toZoned } from 'unmoment-runtime';
 export function invoiceLabel(invoice) {
   const due = toZoned(invoice.dueDate);
   if (due === null) return 'No due date';
-  if (isBefore(due, Temporal.Now.zonedDateTimeISO(), 'day')) return `Overdue since ${formatDate(due, 'MMMM Do')}`;
+  if (isBefore(due, Date.now(), 'day')) return `Overdue since ${formatDate(due, 'MMMM Do')}`;
   return `Due ${fromNow(due)}`;
 }
 
@@ -140,6 +140,23 @@ Temporal, and your calls to them stay as they are:
 | `moment-jalaali` | `unmoment-runtime/plugins/moment-jalaali` |
 
 Each plugin's own tests give the same results there as with Moment.
+
+## How fast the result is
+
+Time for eight common jobs, such as reading, printing and comparing dates, on average. Moment is 1, and lower is faster:
+
+| | Time |
+| --- | --- |
+| **Functions from unmoment-runtime** | **0.22** |
+| **The stand-in for Moment** | **0.23** |
+| date-fns | 0.52 |
+| Day.js | 0.55 |
+| Luxon | 0.84 |
+| Moment | 1.00 |
+
+Plain Temporal, written by hand, takes 0.21. Measured in Node.js 26, which has Temporal. With `temporal-polyfill`, unmoment's
+functions are about as fast. date-fns is faster at one of the eight jobs, adding a month and going to the start of that day.
+Run it yourself with `scripts/benchmark.cjs`.
 
 ## `--trust-types`
 

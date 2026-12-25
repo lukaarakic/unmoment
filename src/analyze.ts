@@ -547,7 +547,10 @@ export class Analyzer {
       const now = this.helper('toZoned', zone === 'utc' ? [j.identifier('undefined'), j.stringLiteral('utc')] : []);
       return this.converted(now, { kind: 'moment', fresh: true, mutates: null, zone: this.customZone && zone === 'local' ? 'any' : zone, nullable: false });
     }
-    if (args.length === 0) return this.converted(this.now(zone), { kind: 'moment', fresh: true, mutates: null, zone, nullable: false });
+    if (args.length === 0) {
+      const now = this.converted(this.now(zone), { kind: 'moment', fresh: true, mutates: null, zone, nullable: false });
+      return Object.assign(now, { epochMs: () => this.b.call(this.j.identifier('Date'), 'now') });
+    }
     const { helper } = this;
     if (args.length > 1) {
       const name = zone === 'utc' ? 'moment.utc' : 'moment';

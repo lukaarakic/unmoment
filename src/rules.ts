@@ -132,7 +132,9 @@ export function convertCall(
 
     case 'startOf': {
       if (unitOf(stringArg(0)) === 'days' || stringArg(0) === 'date') return { node: call(receiver.node, 'startOfDay'), kind: 'moment', mutates: true };
-      return { todo: `startOf('${stringArg(0) ?? '?'}') is not converted yet. Only 'day' is supported.` };
+      const first = { months: { day: j.numericLiteral(1) }, years: { month: j.numericLiteral(1), day: j.numericLiteral(1) } }[unitOf(stringArg(0)) as string];
+      if (first) return { node: call(call(receiver.node, 'with', [object(first)]), 'startOfDay'), kind: 'moment', mutates: true };
+      return { todo: `startOf('${stringArg(0) ?? '?'}') is not converted yet. Only 'day', 'month' and 'year' are supported.` };
     }
 
     case 'utc':
@@ -252,8 +254,11 @@ export function convertCall(
       }
     }
 
-    case 'toDate':
-      return { node: j.newExpression(j.identifier('Date'), [receiver.epochMs()]), kind: 'date' };
+    case 'toDate': {
+      const ms = receiver.epochMs();
+      const isNow = ms.type === 'CallExpression' && ms.callee.object?.name === 'Date' && ms.callee.property?.name === 'now';
+      return { node: j.newExpression(j.identifier('Date'), isNow ? [] : [ms]), kind: 'date' };
+    }
     case 'valueOf':
       return { node: receiver.epochMs(), kind: 'number' };
     case 'unix':

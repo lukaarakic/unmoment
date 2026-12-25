@@ -1,7 +1,8 @@
 import { language, settings } from './language.js';
 import { unitName, unitValues } from './names.js';
-import { toZoned } from './read.js';
-import { toInt, truncate, type Zoned } from './temporal.js';
+import { inZoneOf, type Clock } from './clock.js';
+import { open } from './read.js';
+import { toInt, truncate } from './temporal.js';
 import { addMonths } from './units.js';
 
 /** A length of time as Moment keeps it: months and days don't have a fixed length, so they stay apart. */
@@ -30,6 +31,21 @@ export function toDuration(input?: unknown, unit?: string): MomentDuration {
   return valid ? make(parts.months, parts.days, parts.milliseconds) : INVALID;
 }
 
+/** A number of one unit, without going through everything a duration can be. */
+export function simpleDuration(amount: number, unit: string | undefined): MomentDuration | null {
+  const value = amount || 0;
+  switch (unit) {
+    case 'year': return { months: value * 12, days: 0, milliseconds: 0 };
+    case 'month': return { months: value, days: 0, milliseconds: 0 };
+    case 'week': return { months: 0, days: value * 7, milliseconds: 0 };
+    case 'day': return { months: 0, days: value, milliseconds: 0 };
+    case 'hour': return { months: 0, days: 0, milliseconds: value * 1e3 * 60 * 60 }; // in the order Moment multiplies
+    case 'minute': return { months: 0, days: 0, milliseconds: value * 6e4 };
+    case 'second': return { months: 0, days: 0, milliseconds: value * 1e3 };
+    default: return null;
+  }
+}
+
 /** Moment still adds what it could read of an invalid duration, so this gives the parts either way. */
 export function readDuration(input?: unknown, unit?: string): MomentDuration & { valid: boolean } {
   const value = input as any;
@@ -51,7 +67,7 @@ export function readDuration(input?: unknown, unit?: string): MomentDuration & {
     const [y, M, w, d, h, m, s] = found.slice(2).map((n) => ((n && parseFloat(n.replace(',', '.'))) || 0) * sign);
     parts = { y, M, w, d, h, m, s };
   } else if (value && typeof value === 'object') {
-    if ('from' in value || 'to' in value) return { ...between(toZoned(value.from), toZoned(value.to)), valid: true };
+    if ('from' in value || 'to' in value) return { ...between(open(value.from), open(value.to)), valid: true };
     parts = value;
   }
 
@@ -73,18 +89,18 @@ export function readDuration(input?: unknown, unit?: string): MomentDuration & {
 }
 
 /** What has to be added to `from` to get to `to`, in whole months and the rest in milliseconds. */
-export function between(from: Zoned | null, to: Zoned | null): MomentDuration {
-  if (!from || !to) return make(0, 0, 0);
-  const end = to.withTimeZone(from.timeZoneId);
+export function between(from: Clock | null, to: Clock | null): MomentDuration {
+  if (!from || !to) return { months: 0, days: 0, milliseconds: 0 };
+  const end = inZoneOf(to, from.zone);
   if (from.epochMilliseconds < end.epochMilliseconds) return positive(from, end);
   const { months, milliseconds } = positive(end, from);
-  return make(-months, 0, -milliseconds);
+  return { months: -months, days: 0, milliseconds: -milliseconds };
 }
 
-function positive(from: Zoned, to: Zoned): MomentDuration {
+function positive(from: Clock, to: Clock): MomentDuration {
   let months = to.month - from.month + (to.year - from.year) * 12;
   if (addMonths(from, months)!.epochMilliseconds > to.epochMilliseconds) months--;
-  return make(months, 0, to.epochMilliseconds - addMonths(from, months)!.epochMilliseconds);
+  return { months, days: 0, milliseconds: to.epochMilliseconds - addMonths(from, months)!.epochMilliseconds };
 }
 
 // 400 years are 4800 months and 146097 days.
@@ -145,7 +161,7 @@ export function durationPart(duration: MomentDuration, unit: string): number {
 export function humanize(duration: MomentDuration, suffix = false): string {
   const current = language();
   if (Number.isNaN(duration.milliseconds)) return current.invalidDate();
-  const size = make(Math.abs(duration.months), Math.abs(duration.days), Math.abs(duration.milliseconds));
+  const size = { months: Math.abs(duration.months), days: Math.abs(duration.days), milliseconds: Math.abs(duration.milliseconds) };
   const as = (unit: string) => settings.round(durationAs(size, unit));
   const under = (value: number, unit: string) => value < (settings.threshold(unit) ?? 0);
   const [seconds, minutes, hours, days, weeks, months, years] = ['s', 'm', 'h', 'd', 'w', 'M', 'y'].map(as);

@@ -1,9 +1,10 @@
+import { Clock, clockAt, inZoneOf, keepWall, offsetOf, toTemporal } from '../clock.js';
 import { formatDate, relativeTo } from '../format.js';
 import { inLanguage, settings, useSettings, type Language } from '../language.js';
 import { unitName, unitValues } from '../names.js';
-import { ISO_8601, RFC_2822, newFlags, offsetFromText, type Flags } from '../parse.js';
-import { isMomentLike, readValue, zoneId } from '../read.js';
-import { UTC, fromMs, fromPlain, isZone, offsetOf, offsetZone, systemZone, truncate, type Zoned } from '../temporal.js';
+import { ISO_8601, RFC_2822, commonDateFormat, newFlags, offsetFromText, type Flags } from '../parse.js';
+import { isMomentLike, readValue } from '../read.js';
+import { UTC, isZone, offsetZone, systemZone, truncate, zoneId, type Zoned } from '../temporal.js';
 import * as units from '../units.js';
 import { knownZones } from '../zone-names.js';
 import { ISO_WEEK, localeWeek, weeksInYear, type WeekRule } from '../weeks.js';
@@ -11,8 +12,8 @@ import { Duration, showMethods } from './duration.js';
 import { connect, defineLocale, getLocale, getSetGlobalLocale, listLocales, updateLocale } from './locale.js';
 
 /**
- * Moment's own interface on top of Temporal, for dates that code outside of unmoment's reach still uses as Moment
- * objects. They change in place and have all of Moment's methods, but every calculation is done by Temporal.
+ * Moment's own interface without Moment, for dates that code outside of unmoment's reach still uses as Moment
+ * objects. They change in place and have all of Moment's methods.
  */
 
 type Locale = Language & Record<string, any>;
@@ -46,8 +47,8 @@ function zoneInfo(name: string): ZoneInfo {
   if (!zones.has(name)) {
     zones.set(name, {
       name,
-      utcOffset: (ms) => -offsetOf(fromMs(Number(ms), name)!),
-      abbr: (ms) => formatDate(fromMs(Number(ms), name), 'z'),
+      utcOffset: (ms) => -offsetOf(clockAt(Number(ms), name)!),
+      abbr: (ms) => formatDate(clockAt(Number(ms), name), 'z'),
     });
   }
   return zones.get(name)!;
@@ -64,6 +65,8 @@ export class Moment {
   _strict: unknown;
   _tzm: number | undefined;
   _pf: Flags | undefined;
+  /** Whether `_f` was found by reading the text, and not given. */
+  _iso: boolean | undefined;
   _isUTC = false;
   _offset: number | undefined;
   _z: ZoneInfo | null = null;
@@ -73,27 +76,34 @@ export class Moment {
 
   /** Another date with everything Moment keeps about it, whether it is one of these or of Moment itself. */
   constructor(from: any) {
-    for (const key of ['_i', '_f', '_l', '_strict', '_tzm', '_pf', '_isUTC', '_offset', ...hooks.momentProperties]) {
-      if (from[key] !== undefined) (this as any)[key] = from[key];
-    }
+    this._i = from._i;
+    this._f = from._f;
+    this._l = from._l;
+    this._strict = from._strict;
+    this._tzm = from._tzm;
+    this._pf = from._pf;
+    this._iso = from._iso;
+    if (from._isUTC !== undefined) this._isUTC = from._isUTC;
+    this._offset = from._offset;
+    for (const key of hooks.momentProperties) if (from[key] !== undefined) (this as any)[key] = from[key];
     if (from._z) this._z = zoneInfo(from._z.name);
     this._locale = from._locale ?? getLocale();
     this._d = new Date(from._d == null ? NaN : from._d.getTime());
     if (from.isValid && !from.isValid()) this._d = new Date(NaN);
   }
 
-  // ---- Between this and Temporal ----
+  // ---- Between this and the functions converted code calls ----
 
   _zone(): string {
-    return this._z ? zoneId(this._z.name)! : this._isUTC ? zoneAt(this._offset ?? 0) : systemZone();
+    return this._z ? zoneId(this._z.name)! : this._isUTC ? zoneAt(this._offset ?? 0) : '';
   }
 
-  /** This date in Temporal, or null if it is invalid. */
-  _get(): Zoned | null {
-    return this.isValid() ? fromMs(this.valueOf(), this._zone()) : null;
+  /** This date, or null if it is invalid. */
+  _get(): Clock | null {
+    return this.isValid() ? new Clock(this.valueOf(), this._zone()) : null;
   }
 
-  _set(date: Zoned | null): this {
+  _set(date: Clock | null): this {
     if (!date) {
       this._d = new Date(NaN);
       return this;
@@ -108,7 +118,7 @@ export class Moment {
     return inLanguage(this._locale, run);
   }
 
-  _change(change: (date: Zoned) => Zoned | null): this {
+  _change(change: (date: Clock) => Clock | null): this {
     const date = this._get();
     return date ? this._set(this._in(() => change(date))) : this;
   }
@@ -126,7 +136,7 @@ export class Moment {
   toDate(): Date { return new Date(this.valueOf()); }
   clone(): Moment { return new Moment(this); }
   /** This date as a `Temporal.ZonedDateTime`. Null if it is invalid. */
-  toTemporal(): Zoned | null { return this._get(); }
+  toTemporal(): Zoned | null { return toTemporal(this._get()); }
 
   get(unit: any): any {
     const method = (this as any)[unitName(unit)!];
@@ -216,7 +226,7 @@ export class Moment {
     let minutes: number | null = typeof offset === 'string' ? offsetFromText(offset) : offset;
     if (minutes === null) return this;
     if (typeof offset !== 'string' && Math.abs(minutes) < 16 && !keepMinutes) minutes *= 60;
-    const clock = keepLocalTime ? Number(fromPlain(UTC, date.toPlainDateTime())!.epochMilliseconds) : date.epochMilliseconds + minutes * 60_000;
+    const clock = keepLocalTime ? date.wall.getTime() : date.epochMilliseconds + minutes * 60_000;
     this._isUTC = true;
     this._offset = minutes;
     this._d = new Date(clock);
@@ -232,7 +242,7 @@ export class Moment {
     this._z = null;
     if (!this._isUTC) return this;
     const date = this._get();
-    const clock = keepLocalTime && date ? fromPlain(systemZone(), fromMs(this._d.getTime(), UTC)!.toPlainDateTime()) : date;
+    const clock = keepLocalTime && date ? keepWall(new Clock(this._d.getTime(), UTC), '') : date;
     this._isUTC = false;
     this._offset = 0;
     return this._set(clock);
@@ -279,9 +289,9 @@ export class Moment {
   // ---- Comparing ----
 
   _compare(name: 'isBefore' | 'isAfter' | 'isSame', value: unknown, unit?: string): boolean {
-    const other = createLocalOrSelf(value)._get();
-    const date = this._get();
-    return Boolean(date && other) && this._in(() => units[name](date, other, unit));
+    const ms = msOf(value);
+    if (!unit || Number.isNaN(ms)) return units[name](this._get(), ms);
+    return this._in(() => units[name](this._get(), ms, unit));
   }
   isBefore(value?: unknown, unit?: any): boolean { return this._compare('isBefore', value, unit); }
   isAfter(value?: unknown, unit?: any): boolean { return this._compare('isAfter', value, unit); }
@@ -289,12 +299,11 @@ export class Moment {
   isSameOrBefore(value?: unknown, unit?: any): boolean { return this.isSame(value, unit) || this.isBefore(value, unit); }
   isSameOrAfter(value?: unknown, unit?: any): boolean { return this.isSame(value, unit) || this.isAfter(value, unit); }
   isBetween(from: unknown, to: unknown, unit?: any, bounds?: string): boolean {
-    const [start, end] = [createLocalOrSelf(from)._get(), createLocalOrSelf(to)._get()];
+    const [start, end] = [msOf(from), msOf(to)];
     return this._in(() => units.isBetween(this._get(), start, end, unit, bounds || '()'));
   }
   diff(value?: unknown, unit?: any, precise?: boolean): number {
-    const other = createLocalOrSelf(value)._get();
-    return other ? units.diff(this._get(), other, unit, precise) : NaN;
+    return units.diff(this._get(), createLocalOrSelf(value)._get(), unit, precise);
   }
 
   // ---- Showing ----
@@ -335,7 +344,8 @@ export class Moment {
     }
     const now = value || createLocal();
     const day = this.clone();
-    day._set(createLocalOrSelf(now)._get()?.withTimeZone(this._zone()) ?? null).startOf('day');
+    const today = createLocalOrSelf(now)._get();
+    day._set(today && inZoneOf(today, this._zone())).startOf('day');
     const key = hooks.calendarFormat(this, day) || 'sameElse';
     const own = formats && (typeof formats[key] === 'function' ? formats[key].call(this, now) : formats[key]);
     return this.format(own || this._locale.calendar(key, this, createLocal(now)));
@@ -352,7 +362,11 @@ export class Moment {
   }
   localeData(): Locale { return this._locale; }
   /** What was wrong with the text this date was read from. */
-  parsingFlags(): Flags { return { ...(this._pf ??= newFlags()) }; }
+  parsingFlags(): Flags {
+    // Text written the usual way is read without keeping these, so it is read again if someone asks.
+    this._pf ??= (typeof this._i === 'string' && this._in(() => readValue(this._i, undefined, (!this._iso && (this._f as any)) || undefined, this._strict === true, true).flags)) || newFlags();
+    return { ...this._pf };
+  }
   invalidAt(): number { return this.parsingFlags().overflow; }
   creationData() {
     return { input: this._i, format: this._f, locale: this._locale, isUTC: this._isUTC, strict: this._strict };
@@ -409,12 +423,12 @@ function create([input, format, locale, strict]: CreateArgs, zone?: string): Mom
   }
   if (Array.isArray(format) && format.length === 0) return createInvalid({ invalidFormat: true });
   const value = inLanguage(base._locale, () => readValue(input, zoneId(zone), format || undefined, strict === true));
-  const result = new Moment({ ...base, _f: value.format ?? format, _tzm: value.offset, _pf: value.flags, _d: new Date(value.ms) });
+  const result = new Moment({ ...base, _f: value.format ?? format ?? (value.common ? commonDateFormat(input as string) : undefined), _tzm: value.offset, _pf: value.flags, _iso: value.common, _d: new Date(value.ms) });
   if (zone !== undefined) return zone === 'utc' ? result.utc() : result.tz(zone);
   // A Temporal date keeps its zone.
   if (value.zone === UTC) return result.utc();
   if (value.zone && /^[+-]/.test(value.zone)) return result.utcOffset(value.zone);
-  const shown = value.zone === systemZone() ? undefined : (value.zone ?? settings.timeZone());
+  const shown = value.zone === undefined ? settings.timeZone() : value.zone && value.zone !== systemZone() ? value.zone : undefined;
   return shown ? result.tz(shown) : result;
 }
 
@@ -426,6 +440,10 @@ function createInvalid(flags: object = { userInvalidated: true }): Moment {
   return date;
 }
 const createLocalOrSelf = (value: unknown): Moment => (value instanceof Moment ? value : createLocal(value));
+const msOf = (value: unknown): number => {
+  const date = createLocalOrSelf(value);
+  return date.isValid() ? date.valueOf() : NaN;
+};
 
 /** Any object with Moment's marker counts, whichever copy of Moment made it. */
 const isMoment = (value: any): boolean => value instanceof Moment || (value != null && value._isAMomentObject != null);

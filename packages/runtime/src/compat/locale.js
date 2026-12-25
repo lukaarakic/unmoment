@@ -999,6 +999,7 @@ function isLocaleNameSane(name) {
 
 function loadLocale(name) {
   var oldLocale = null,
+    aliasedRequire,
     normalizedName;
 
   // Preserve exact custom locale names before trying the canonical built-in name.
@@ -1017,7 +1018,9 @@ function loadLocale(name) {
   if (isLocaleNameSane(normalizedName) && typeof require === 'function') {
     try {
       oldLocale = globalLocale._abbr;
-      require('../../../locale/' + normalizedName + '.js');
+      // By another name, as Moment does: webpack still finds the languages, and other bundlers leave them out.
+      aliasedRequire = require;
+      aliasedRequire('../../../locale/' + normalizedName + '.js');
       getSetGlobalLocale(oldLocale);
     } catch (e) {
       locales[normalizedName] = null; // null means not found

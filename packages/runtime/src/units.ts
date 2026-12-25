@@ -1,13 +1,14 @@
-import { readDuration } from './duration.js';
+import { readDuration, simpleDuration } from './duration.js';
 import { unitName, unitValues } from './names.js';
 import { monthFromName, offsetFromText, weekdayFromName } from './parse.js';
-import { isMomentLike, isZoned, toZoned, zoneId } from './read.js';
-import { UTC, fromMs, fromPlain, fromWallClock, isZone, offsetOf, offsetZone, plain, systemZone, truncate, type Zoned } from './temporal.js';
+import { clockAt, clockFromWall, inZoneOf, keepWall, offsetOf, type Clock } from './clock.js';
+import { UTC, isZone, offsetZone, truncate, zoneId } from './temporal.js';
 import { ISO_WEEK, dayOfYearFromWeek, daysInMonth, isLeapYear, localeWeek, weekOfYear, weeksInYear } from './weeks.js';
 
-type Maybe = Zoned | null;
+/** These work on a `Clock`, and `api.ts` lets them take and give Temporal dates. */
+type Maybe = Clock | null;
 
-const clock = (d: Zoned): [number, number, number, number] => [d.hour, d.minute, d.second, d.millisecond];
+const clock = (d: Clock): [number, number, number, number] => [d.hour, d.minute, d.second, d.millisecond];
 
 // ---- Reading ----
 
@@ -39,32 +40,32 @@ export function getUnit(date: Maybe, unit: string): number {
 
 // ---- Changing ----
 
-const moveDays = (date: Zoned, days: number): Maybe => {
+const moveDays = (date: Clock, days: number): Maybe => {
   const by = Math.sign(days) * Math.round(Math.abs(days));
   if (!by) return date;
-  return fromWallClock(date.timeZoneId, date.year, date.month - 1, date.day + by, ...clock(date));
+  return clockFromWall(date.zone, date.year, date.month - 1, date.day + by, ...clock(date));
 };
 
 /** Moves to a month, counted from January of this year as 0. The day is moved back if the month is shorter. */
-function toMonth(date: Zoned, month: number): Maybe {
+function toMonth(date: Clock, month: number): Maybe {
   const whole = Math.trunc(month);
   const day = date.day < 29 ? date.day : Math.min(date.day, daysInMonth(date.year, whole));
-  return fromWallClock(date.timeZoneId, date.year, whole, day, ...clock(date));
+  return clockFromWall(date.zone, date.year, whole, day, ...clock(date));
 }
 
-export const addMonths = (date: Zoned, months: number): Maybe =>
+export const addMonths = (date: Clock, months: number): Maybe =>
   months ? toMonth(date, date.month - 1 + months) : date;
 
 function move(date: Maybe, amount: unknown, unit: unknown, sign: 1 | -1): Maybe {
   if (!date) return null;
   // Moment also takes the two the other way round.
   if (unit !== undefined && unit !== null && !Number.isNaN(Number(unit))) [amount, unit] = [unit, amount];
-  const { months, days, milliseconds } = readDuration(amount, unit as string);
+  const { months, days, milliseconds } = (typeof amount === 'number' && simpleDuration(amount, unitName(unit))) || readDuration(amount, unit as string);
   let result: Maybe = date;
   const wholeMonths = Math.sign(months) * Math.round(Math.abs(months));
   if (wholeMonths) result = addMonths(result, wholeMonths * sign);
   if (result && days) result = moveDays(result, days * sign);
-  if (result && milliseconds) result = fromMs(result.epochMilliseconds + milliseconds * sign, date.timeZoneId);
+  if (result && milliseconds) result = clockAt(result.epochMilliseconds + milliseconds * sign, date.zone);
   return result;
 }
 
@@ -103,7 +104,7 @@ export function setUnit<D extends Maybe>(date: D, unit: string | object, value?:
 
 function setOne(date: Maybe, unit: string | undefined, value: any): Maybe {
   if (!date || value == null) return date;
-  const { timeZoneId: zone, year, day } = date;
+  const { zone, year, day } = date;
   const month = date.month - 1;
   const time = clock(date);
   const weekday = date.dayOfWeek % 7;
@@ -129,7 +130,7 @@ function setOne(date: Maybe, unit: string | undefined, value: any): Maybe {
       const rule = unit === 'weekYear' ? localeWeek() : ISO_WEEK;
       const week = Math.min(weekOfYear(year, date.dayOfYear, rule).week, weeksInYear(Number(value), rule));
       const to = dayOfYearFromWeek(Number(value), week, unit === 'weekYear' ? getUnit(date, 'weekday') + rule.dow : date.dayOfWeek, rule);
-      return fromWallClock(zone, to.year, 0, to.dayOfYear, ...time);
+      return clockFromWall(zone, to.year, 0, to.dayOfYear, ...time);
     }
   }
   const number = Number(value);
@@ -137,12 +138,12 @@ function setOne(date: Maybe, unit: string | undefined, value: any): Maybe {
   switch (unit) {
     case 'year': {
       const to = Math.trunc(number);
-      return fromWallClock(zone, to, month, day === 29 && month === 1 && !isLeapYear(number) ? 28 : day, ...time);
+      return clockFromWall(zone, to, month, day === 29 && month === 1 && !isLeapYear(number) ? 28 : day, ...time);
     }
-    case 'date': return fromWallClock(zone, year, month, number, ...time);
+    case 'date': return clockFromWall(zone, year, month, number, ...time);
     case 'hour': case 'minute': case 'second': case 'millisecond':
       time[['hour', 'minute', 'second', 'millisecond'].indexOf(unit)] = number;
-      return fromPlain(zone, plain(year, month, day, ...time));
+      return clockFromWall(zone, year, month, day, ...time);
     default: return date;
   }
 }
@@ -153,12 +154,12 @@ function parseWeekday(value: unknown): number {
 }
 
 /** The first moment of a unit: null where Moment gives an invalid date. */
-function floor(date: Zoned, unit: string, ahead: 0 | 1): Maybe {
-  const { timeZoneId: zone, year, day } = date;
+function floor(date: Clock, unit: string, ahead: 0 | 1): Maybe {
+  const { zone, year, day } = date;
   const month = date.month - 1;
-  const at = (y: number, m = 0, d = 1) => fromWallClock(zone, y, m, d);
+  const at = (y: number, m = 0, d = 1) => clockFromWall(zone, y, m, d);
   const ms = date.epochMilliseconds;
-  const step = (size: number, shift = 0) => fromMs(ms - ((((ms + shift) % size) + size) % size) + ahead * size, zone);
+  const step = (size: number, shift = 0) => clockAt(ms - ((((ms + shift) % size) + size) % size) + ahead * size, zone);
   switch (unit) {
     case 'year': return at(year + ahead);
     case 'quarter': return at(year, month - (month % 3) + 3 * ahead);
@@ -185,19 +186,19 @@ export function endOf<D extends Maybe>(date: D, unit?: string | null | void): D 
   const name = unitName(unit);
   if (!date || !name || name === 'millisecond') return date;
   const next = floor(date, name, 1);
-  return (next && fromMs(next.epochMilliseconds - 1, date.timeZoneId)) as D;
+  return (next && clockAt(next.epochMilliseconds - 1, date.zone)) as D;
 }
 
 /** The same instant shown in another time zone. `'utc'` and `'local'` work like Moment's `utc()` and `local()`. */
 export function inZone<D extends Maybe>(date: D, zone: string): D {
-  return (date && date.withTimeZone(zone === 'local' ? systemZone() : zoneId(zone)!)) as D;
+  return (date && inZoneOf(date, zone === 'local' ? '' : zoneId(zone)!)) as D;
 }
 
 /** Shows a date in a time zone, like `date.tz(name, keepLocalTime)` of moment-timezone. Unknown zones change nothing. */
 export function toTimeZone<D extends Maybe>(date: D, zone: string | null | undefined, keepLocalTime = false): D {
   if (!date || !isZone(zone)) return date;
   const id = zoneId(zone)!;
-  return (keepLocalTime ? date.toPlainDateTime().toZonedDateTime(id) : date.withTimeZone(id)) as D;
+  return (keepLocalTime ? keepWall(date, id) : inZoneOf(date, id)) as D;
 }
 
 /** Shows a date at a fixed offset, in minutes, or hours if below 16. Like `date.utcOffset(offset, keepLocalTime)`. */
@@ -206,48 +207,27 @@ export function atOffset<D extends Maybe>(date: D, offset: number | string | nul
   const minutes = typeof offset === 'string' ? offsetFromText(offset) : Math.abs(offset) < 16 ? offset * 60 : offset;
   if (minutes === null || Number.isNaN(minutes)) return date;
   const zone = minutes === 0 ? UTC : offsetZone(minutes);
-  return (keepLocalTime ? date.toPlainDateTime().toZonedDateTime(zone) : date.withTimeZone(zone)) as D;
+  return (keepLocalTime ? keepWall(date, zone) : inZoneOf(date, zone)) as D;
 }
 
 // ---- Comparing ----
 
 const msOf = (date: Maybe) => date?.epochMilliseconds ?? NaN;
-// Moment reads anything that isn't a date object the way moment(value) does.
-const other = (value: unknown) => msOf(toZoned(value));
 
-/** Whether `date` is before anything `toZoned` can read, like `date.isBefore(value, unit)`. False for invalid dates. */
-export function isBefore(date: Maybe, value?: unknown, unit?: string | null | void): boolean {
-  return msOf(endOf(date, unit ?? undefined)) < other(value);
-}
+export const isBefore = (date: Maybe, ms: number, unit?: string | null | void): boolean => msOf(endOf(date, unit)) < ms;
+export const isAfter = (date: Maybe, ms: number, unit?: string | null | void): boolean => msOf(startOf(date, unit)) > ms;
+export const isSame = (date: Maybe, ms: number, unit?: string | null | void): boolean =>
+  msOf(startOf(date, unit)) <= ms && ms <= msOf(endOf(date, unit));
 
-export function isAfter(date: Maybe, value?: unknown, unit?: string | null | void): boolean {
-  return msOf(startOf(date, unit ?? undefined)) > other(value);
-}
-
-export function isSame(date: Maybe, value?: unknown, unit?: string | null | void): boolean {
-  const ms = other(value);
-  return msOf(startOf(date, unit ?? undefined)) <= ms && ms <= msOf(endOf(date, unit ?? undefined));
-}
-
-export function isSameOrBefore(date: Maybe, value?: unknown, unit?: string | null | void): boolean {
-  return isSame(date, value, unit) || isBefore(date, value, unit);
-}
-
-export function isSameOrAfter(date: Maybe, value?: unknown, unit?: string | null | void): boolean {
-  return isSame(date, value, unit) || isAfter(date, value, unit);
-}
-
-/** `bounds` says whether the ends count: `()` by default, `[]`, `[)` or `(]`. */
-export function isBetween(date: Maybe, from: unknown, to: unknown, unit?: string | null | void, bounds = '()'): boolean {
-  const [start, end] = [toZoned(from), toZoned(to)];
-  if (!date || !start || !end) return false;
+export function isBetween(date: Maybe, start: number, end: number, unit?: string | null | void, bounds = '()'): boolean {
+  if (!date || Number.isNaN(start) || Number.isNaN(end)) return false;
   return (
     (bounds[0] === '(' ? isAfter(date, start, unit) : !isBefore(date, start, unit)) &&
     (bounds[1] === ')' ? isBefore(date, end, unit) : !isAfter(date, end, unit))
   );
 }
 
-function monthDiff(a: Zoned, b: Zoned): number {
+function monthDiff(a: Clock, b: Clock): number {
   if (a.day < b.day) return -monthDiff(b, a);
   const whole = (b.year - a.year) * 12 + (b.month - a.month);
   const anchor = msOf(addMonths(a, whole));
@@ -256,10 +236,10 @@ function monthDiff(a: Zoned, b: Zoned): number {
   return -(whole + rest / Math.abs(next - anchor)) || 0;
 }
 
-/** The time from `value` to `date` in a unit, like `date.diff(value, unit, precise)`. Whole units unless `precise`. */
-export function diff(date: Maybe, value?: unknown, unit?: string | null | void, precise = false): number {
-  const from = date && toZoned(value)?.withTimeZone(date.timeZoneId);
-  if (!from) return NaN;
+/** The time from `value` to `date` in a unit. Whole units unless `precise`. */
+export function diff(date: Maybe, value: Maybe, unit?: string | null | void, precise = false): number {
+  if (!date || !value) return NaN;
+  const from = inZoneOf(value, date.zone);
   const ms = msOf(date) - msOf(from);
   const wallClock = ms - (offsetOf(from) - offsetOf(date)) * 6e4;
   let result: number;
@@ -275,23 +255,4 @@ export function diff(date: Maybe, value?: unknown, unit?: string | null | void, 
     default: result = ms;
   }
   return precise ? result : truncate(result);
-}
-
-/**
- * The earliest of some dates, like `moment.min()`. Null if one is null, and now if there are none.
- * It also takes an array, which can hold Moment objects. Anything in it that isn't a date is skipped.
- */
-export const earliest = (...dates: Maybe[] | [readonly unknown[]]): Maybe => extreme(dates, -1);
-/** The latest of some dates, like `moment.max()`. See `earliest`. */
-export const latest = (...dates: Maybe[] | [readonly unknown[]]): Maybe => extreme(dates, 1);
-
-function extreme(dates: unknown[], sign: 1 | -1): Maybe {
-  let all = dates as Maybe[];
-  if (dates.length === 1) {
-    const list: unknown[] = Array.isArray(dates[0]) ? dates[0] : dates;
-    all = list.filter((d) => isZoned(d) || isMomentLike(d)).map((d) => toZoned(d));
-    if (list.length > 0 && all.length === 0) return null;
-  }
-  if (all.length === 0) return toZoned();
-  return all.reduce((best, date) => (best && (!date || (msOf(date) - msOf(best)) * sign > 0) ? date : best));
 }

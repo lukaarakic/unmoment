@@ -33,6 +33,24 @@ const MOMENT_ITSELF = new Set([
   'range', 'rangeFromInterval', 'rangeFromISOString', 'parseZoneRange', 'isRange', 'preciseDiff', // of plugins
 ]);
 
+/** How many arguments of a helper can be anything Moment reads as a date. */
+const READS_DATES: Record<string, number> = {
+  toMs: 1, toDate: 1, toISOString: 1, getUnit: 1, formatDate: 1, fromNow: 1, relativeTo: 2, calendar: 1, diff: 2,
+  isBefore: 2, isAfter: 2, isSame: 2, isSameOrBefore: 2, isSameOrAfter: 2, isBetween: 3,
+  addTime: 1, subtractTime: 1, setUnit: 1, startOf: 1, endOf: 1, inZone: 1, toTimeZone: 1, atOffset: 1,
+};
+/** The type of what these give depends on the date they get. */
+const GIVES_DATES = new Set(['addTime', 'subtractTime', 'setUnit', 'startOf', 'endOf', 'inZone', 'toTimeZone', 'atOffset']);
+
+/** `x` for `toZoned(x)`, and `Date.now()` for the current time: a helper can read those faster than a Temporal date. */
+function simplerDate(j: JSCodeshift, node: any, orNow: boolean): any {
+  if (node?.type !== 'CallExpression') return node;
+  if (node.callee.helper === 'toZoned' && node.arguments.length === 1 && node.arguments[0].type !== 'SpreadElement') return node.arguments[0];
+  const { object, property } = node.callee;
+  const isNow = property?.name === 'zonedDateTimeISO' && object?.property?.name === 'Now' && object.object.name === 'Temporal' && node.arguments.length === 0;
+  return isNow && orNow ? j.callExpression(j.memberExpression(j.identifier('Date'), j.identifier('now')), []) : node;
+}
+
 /** What was done to all files so far, for the command line to report. */
 export const summary = { converted: 0, skipped: 0, usesHelpers: false, needsMoment: null as string | null };
 
@@ -124,9 +142,7 @@ function transformScript(file: FileInfo, api: API, options: Options) {
     const lookup = trust ? typesFor(file.path, file.source) : null;
     const helper = (name: string, args: any[] | null) => {
       const id = Object.assign(j.identifier(helperName(name)), { helper: name });
-      // toMs(toZoned(x)) is toMs(x)
-      const [inner] = args ?? [];
-      if (['toMs', 'toDate', 'toISOString'].includes(name) && inner?.callee?.helper === 'toZoned' && inner.arguments.length < 2) args = inner.arguments;
+      args &&= args.map((arg, i) => (i < (READS_DATES[name] ?? 0) ? simplerDate(j, arg, !GIVES_DATES.has(name)) : arg));
       return args ? j.callExpression(id, args!) : id;
     };
     const english = Boolean(options.english) || !project.language;

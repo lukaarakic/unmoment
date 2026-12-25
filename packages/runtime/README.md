@@ -14,7 +14,8 @@ diff(toZoned('2024-03-01'), due, 'days'); // 30
 formatDate(toZoned('nope'), 'L');         // 'Invalid date'
 ```
 
-Dates never change in place. Every function accepts `null` for an invalid date and passes it on, like Moment does.
+Dates never change in place. Every function also takes what `toZoned` does, so `formatDate('2024-01-31', 'LL')` works too, and
+is faster than making a Temporal date first. Every function accepts `null` for an invalid date and passes it on, like Moment does.
 
 | Import from | When |
 | --- | --- |
@@ -39,7 +40,7 @@ m.format('LL');                                 // 'February 29, 2024'
 m.toTemporal();                                 // a Temporal.ZonedDateTime
 ```
 
-It has all of Moment's interface, and every calculation is done by Temporal.
+It has all of Moment's interface, and `toTemporal()` gives the date as a Temporal one.
 
 Moment plugins that import `moment` themselves don't work with it, but these are included as `unmoment-runtime/plugins/<name>`:
 `moment-range`, `moment-duration-format`, `moment-business-days`, `moment-precise-range-plugin` and `moment-jalaali`.

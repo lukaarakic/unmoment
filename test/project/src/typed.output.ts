@@ -6,7 +6,7 @@ export function convertible(order: Order) {
   const created = Temporal.Instant.fromEpochMilliseconds(order.createdAt.getTime()).toZonedDateTimeISO(Temporal.Now.timeZoneId());
   // CHECK(unmoment): this throws if order.window.start is not a valid Moment object, where Moment did not.
   // CHECK(unmoment): this throws if order.dueMs is not a valid number, where Moment did not.
-  const isOpen = Temporal.Now.zonedDateTimeISO().epochMilliseconds > order.window.start.valueOf() && created.epochMilliseconds < order.dueMs;
+  const isOpen = Date.now() > order.window.start.valueOf() && created.epochMilliseconds < order.dueMs;
   // CHECK(unmoment): this throws if order.paidAt is not a valid Date, where Moment did not.
   if (order.paidAt) return Temporal.Instant.fromEpochMilliseconds(order.paidAt.getTime()).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDate().toString();
   // CHECK(unmoment): this throws if order.updated is not a valid Date or number, where Moment did not.
