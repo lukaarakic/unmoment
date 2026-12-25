@@ -40,6 +40,13 @@ const SKIP = /^(node_modules|dist|build|coverage|vendor|bower_components|\..*)$/
 /** Tests and examples change settings for themselves, not for the code the project ships. */
 const TESTS = /[._-](test|spec|stories|mock)s?\.|^(__tests__|__mocks__|tests?|specs?|fixtures|e2e|cypress)$/i;
 
+/**
+ * Whether unmoment-compat can take Moment's place, for a reason in `needsMoment`: when that is a plugin or a library, and not
+ * code that uses Moment's insides, loads single files of it, or gets it from another project.
+ */
+export const canReplaceMoment = (reason: string): boolean =>
+  /^it uses (?!moment(-timezone)?\/|_)@?[\w-]+(\/[\w/-]+)?( 4 or older)?$/.test(reason);
+
 const cache = new Map<string, ProjectSettings>();
 
 export function settingsIn(source: string): ProjectSettings {

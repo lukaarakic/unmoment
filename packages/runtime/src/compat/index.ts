@@ -19,9 +19,13 @@ import { connect, defineLocale, getLocale, getSetGlobalLocale, listLocales, upda
 type Locale = Language & Record<string, any>;
 interface ZoneInfo {
   name: string;
+  /** What Temporal calls it. */
+  id: string;
   /** For Moment itself, if it is given one of these dates. */
   utcOffset(ms: number): number;
   abbr(ms: number): string;
+  /** The offset when the zone's clocks show this time, given as if it was UTC. */
+  parse(wall: number): number;
 }
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
@@ -42,20 +46,30 @@ function deprecated(name: string | null, message: string): void {
 
 const zones = new Map<string, ZoneInfo>();
 
-function zoneInfo(name: string): ZoneInfo {
-  name = knownZones().get(name.toLowerCase().replace(/ /g, '_'))?.name ?? name;
-  if (!zones.has(name)) {
-    zones.set(name, {
-      name,
-      utcOffset: (ms) => -offsetOf(clockAt(Number(ms), name)!),
-      abbr: (ms) => formatDate(clockAt(Number(ms), name), 'z'),
-    });
-  }
-  return zones.get(name)!;
+function zoneInfo(given: string): ZoneInfo {
+  let zone = zones.get(given);
+  if (zone) return zone;
+  const name = knownZones().get(given.toLowerCase().replace(/ /g, '_'))?.name ?? given;
+  zone = zones.get(name) ?? {
+    name,
+    id: zoneId(name)!,
+    utcOffset: (ms) => -offsetOf(clockAt(Number(ms), name)!) || 0,
+    parse: (wall) => -offsetOf(keepWall(new Clock(Number(wall), UTC), name)!) || 0,
+    abbr: (ms) => (Number.isNaN(Number(ms)) ? '' : formatDate(clockAt(Number(ms), name), 'z')),
+  };
+  zones.set(name, zone).set(given, zone);
+  return zone;
 }
 
+const offsetZones = new Map<number, string>();
+
 /** Offsets Temporal has no zone for, such as those with seconds, are rounded or ignored. */
-const zoneAt = (offset: number) => (offset === 0 || !(Math.abs(offset) < 1440) ? UTC : offsetZone(Math.trunc(offset)));
+function zoneAt(offset: number): string {
+  if (offset === 0 || !(Math.abs(offset) < 1440)) return UTC;
+  let zone = offsetZones.get(offset);
+  if (!zone) offsetZones.set(offset, (zone = offsetZone(Math.trunc(offset))));
+  return zone;
+}
 
 export class Moment {
   _isAMomentObject = true as const;
@@ -73,9 +87,11 @@ export class Moment {
   _locale!: Locale;
   /** As in Moment: what the clock shows, written as if it was UTC, for dates that aren't in local time. */
   _d: Date;
+  /** This date as it was last worked out. Private, so that comparing two dates field by field doesn't see it. */
+  #clock: Clock | null = null;
 
   /** Another date with everything Moment keeps about it, whether it is one of these or of Moment itself. */
-  constructor(from: any) {
+  constructor(from: any, ms: number = from._d == null || (from.isValid && !from.isValid()) ? NaN : from._d.getTime()) {
     this._i = from._i;
     this._f = from._f;
     this._l = from._l;
@@ -85,22 +101,30 @@ export class Moment {
     this._iso = from._iso;
     if (from._isUTC !== undefined) this._isUTC = from._isUTC;
     this._offset = from._offset;
-    for (const key of hooks.momentProperties) if (from[key] !== undefined) (this as any)[key] = from[key];
+    if (hooks.momentProperties.length) for (const key of hooks.momentProperties) if (from[key] !== undefined) (this as any)[key] = from[key];
     if (from._z) this._z = zoneInfo(from._z.name);
     this._locale = from._locale ?? getLocale();
-    this._d = new Date(from._d == null ? NaN : from._d.getTime());
-    if (from.isValid && !from.isValid()) this._d = new Date(NaN);
+    this._d = new Date(ms);
+    if (#clock in from) this.#clock = (from as Moment).#clock;
   }
 
   // ---- Between this and the functions converted code calls ----
 
   _zone(): string {
-    return this._z ? zoneId(this._z.name)! : this._isUTC ? zoneAt(this._offset ?? 0) : '';
+    return this._z ? this._z.id : this._isUTC ? zoneAt(this._offset ?? 0) : '';
   }
 
   /** This date, or null if it is invalid. */
   _get(): Clock | null {
-    return this.isValid() ? new Clock(this.valueOf(), this._zone()) : null;
+    if (!this.isValid()) return null;
+    const ms = this.valueOf();
+    const zone = this._zone();
+    // Proxies, which Vue and MobX put around objects, don't have private fields.
+    if (!(#clock in this)) return new Clock(ms, zone);
+    const known = this.#clock;
+    // Plugins can change `_d` themselves, and tests the computer's time zone.
+    if (known && known.epochMilliseconds === ms && known.zone === zone && (zone || known.offset === this._d.getTimezoneOffset() * -6e4)) return known;
+    return (this.#clock = new Clock(ms, zone));
   }
 
   _set(date: Clock | null): this {
@@ -111,6 +135,7 @@ export class Moment {
     const ms = date.epochMilliseconds;
     if (this._z) this._offset = offsetOf(date);
     this._d = new Date(this._isUTC ? ms + (this._offset ?? 0) * 60_000 : ms);
+    if (#clock in this) this.#clock = date;
     return this;
   }
 
@@ -136,7 +161,9 @@ export class Moment {
   toDate(): Date { return new Date(this.valueOf()); }
   clone(): Moment { return new Moment(this); }
   /** This date as a `Temporal.ZonedDateTime`. Null if it is invalid. */
-  toTemporal(): Zoned | null { return toTemporal(this._get()); }
+  toTemporal(): Zoned | null {
+    return this.isValid() ? toTemporal(new Clock(this.valueOf(), this._zone())) : null;
+  }
 
   get(unit: any): any {
     const method = (this as any)[unitName(unit)!];
@@ -153,21 +180,21 @@ export class Moment {
     return typeof method === 'function' ? method.call(this, value) : this;
   }
 
-  year(value?: any): any { return this._unit('year', value); }
-  month(value?: any): any { return this._unit('month', value); }
-  date(value?: any): any { return this._unit('date', value); }
-  day(value?: any): any { return this._unit('day', value); }
-  hour(value?: any): any { return this._unit('hour', value); }
-  minute(value?: any): any { return this._unit('minute', value); }
-  second(value?: any): any { return this._unit('second', value); }
-  millisecond(value?: any): any { return this._unit('millisecond', value); }
+  year(value?: any): any { return value != null ? this._unit('year', value) : this._isUTC ? this._d.getUTCFullYear() : this._d.getFullYear(); }
+  month(value?: any): any { return value != null ? this._unit('month', value) : this._isUTC ? this._d.getUTCMonth() : this._d.getMonth(); }
+  date(value?: any): any { return value != null ? this._unit('date', value) : this._isUTC ? this._d.getUTCDate() : this._d.getDate(); }
+  day(value?: any): any { return value != null ? this._unit('day', value) : this._isUTC ? this._d.getUTCDay() : this._d.getDay(); }
+  hour(value?: any): any { return value != null ? this._unit('hour', value) : this._isUTC ? this._d.getUTCHours() : this._d.getHours(); }
+  minute(value?: any): any { return value != null ? this._unit('minute', value) : this._isUTC ? this._d.getUTCMinutes() : this._d.getMinutes(); }
+  second(value?: any): any { return value != null ? this._unit('second', value) : this._isUTC ? this._d.getUTCSeconds() : this._d.getSeconds(); }
+  millisecond(value?: any): any { return value != null ? this._unit('millisecond', value) : this._isUTC ? this._d.getUTCMilliseconds() : this._d.getMilliseconds(); }
   quarter(value?: any): any { return this._unit('quarter', value); }
   week(value?: any): any { return this._unit('week', value); }
   isoWeek(value?: any): any { return this._unit('isoWeek', value); }
   weekYear(value?: any): any { return this._unit('weekYear', value); }
   isoWeekYear(value?: any): any { return this._unit('isoWeekYear', value); }
   weekday(value?: any): any { return this._unit('weekday', value); }
-  isoWeekday(value?: any): any { return this._unit('isoWeekday', value); }
+  isoWeekday(value?: any): any { return value != null ? this._unit('isoWeekday', value) : this.day() || 7; }
   dayOfYear(value?: any): any { return this._unit('dayOfYear', value); }
 
   daysInMonth(): number { return units.getUnit(this._get(), 'daysInMonth'); }
@@ -226,7 +253,7 @@ export class Moment {
     let minutes: number | null = typeof offset === 'string' ? offsetFromText(offset) : offset;
     if (minutes === null) return this;
     if (typeof offset !== 'string' && Math.abs(minutes) < 16 && !keepMinutes) minutes *= 60;
-    const clock = keepLocalTime ? date.wall.getTime() : date.epochMilliseconds + minutes * 60_000;
+    const clock = keepLocalTime ? date.wall : date.epochMilliseconds + minutes * 60_000;
     this._isUTC = true;
     this._offset = minutes;
     this._d = new Date(clock);
@@ -260,6 +287,7 @@ export class Moment {
       return this;
     }
     this._z = zoneInfo(name);
+    if (!date) return this;
     this._isUTC = true;
     return this._set(units.toTimeZone(date, name, keepLocalTime));
   }
@@ -413,17 +441,26 @@ type CreateArgs = [input?: unknown, format?: any, locale?: any, strict?: any];
 function create([input, format, locale, strict]: CreateArgs, zone?: string): Moment {
   if (isBoolean(format)) [strict, format] = [format, undefined];
   if (isBoolean(locale)) [strict, locale] = [locale, undefined];
-  if ((isPlainObject(input) && Object.getOwnPropertyNames(input).length === 0) || (Array.isArray(input) && input.length === 0)) input = undefined;
-  const base: Record<string, any> = { _i: input, _f: format, _l: locale, _strict: strict, _locale: getLocale(locale) };
+  if (typeof input === 'object' && ((isPlainObject(input) && Object.getOwnPropertyNames(input).length === 0) || (Array.isArray(input) && input.length === 0))) input = undefined;
+  const language = getLocale(locale);
 
   if (isMomentLike(input)) {
     const copy = new Moment(input);
-    if (locale === undefined && !(input as any)._locale) copy._locale = base._locale;
+    if (locale === undefined && !(input as any)._locale) copy._locale = language;
     return zone === undefined ? copy : zone === 'utc' ? copy.utc() : copy.tz(zone);
   }
+  if (input === null || (input === '' && format === undefined)) {
+    const none = createInvalid({ nullInput: true });
+    return zone === undefined || zone === 'utc' ? none : none.tz(zone);
+  }
   if (Array.isArray(format) && format.length === 0) return createInvalid({ invalidFormat: true });
-  const value = inLanguage(base._locale, () => readValue(input, zoneId(zone), format || undefined, strict === true));
-  const result = new Moment({ ...base, _f: value.format ?? format ?? (value.common ? commonDateFormat(input as string) : undefined), _tzm: value.offset, _pf: value.flags, _iso: value.common, _d: new Date(value.ms) });
+  const value = inLanguage(language, () => readValue(input, zoneId(zone), format || undefined, strict === true));
+  const result = new Moment({
+    _i: input, _f: value.format ?? format ?? (value.common ? commonDateFormat(input as string) : undefined), _l: locale, _strict: strict,
+    _tzm: value.offset, _pf: value.flags, _iso: value.common, _isUTC: undefined, _offset: undefined, _z: null, _locale: language,
+  }, value.ms);
+  // Moment has these in UTC from the start, also when they are invalid.
+  if (zone !== undefined && !result.isValid()) result._isUTC = true;
   if (zone !== undefined) return zone === 'utc' ? result.utc() : result.tz(zone);
   // A Temporal date keeps its zone.
   if (value.zone === UTC) return result.utc();
@@ -464,7 +501,23 @@ function tz(...args: any[]): Moment {
   const date = createUTC(...args);
   return zone ? date.tz(zone) : date;
 }
+/** Rules for time zones can't be added, and don't have to be for those that Temporal knows already. */
+function addZones(packed?: string | string[]): void {
+  for (const zone of [packed ?? []].flat()) {
+    const unknown = zone.split('|')[0].split(' ').find((name) => !isZone(name));
+    if (unknown) throw new Error(`unmoment can't add the time zone ${unknown}. It uses the time zones that come with JavaScript.`);
+  }
+}
+
 Object.assign(tz, {
+  version: '0.6.6',
+  dataVersion: '2026f',
+  moveInvalidForward: true,
+  moveAmbiguousForward: false,
+  zoneExists: isZone,
+  add: addZones,
+  link: (links?: string | string[]) => addZones([links ?? []].flat().map((names) => names.replace('|', ' '))),
+  load: (data?: { zones?: string[] }) => addZones(data?.zones),
   setDefault(name?: string) {
     hooks.defaultZone = name && isZone(name) ? zoneInfo(name) : null;
     return hooks;

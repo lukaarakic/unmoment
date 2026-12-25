@@ -214,10 +214,28 @@ export function atOffset<D extends Maybe>(date: D, offset: number | string | nul
 
 const msOf = (date: Maybe) => date?.epochMilliseconds ?? NaN;
 
-export const isBefore = (date: Maybe, ms: number, unit?: string | null | void): boolean => msOf(endOf(date, unit)) < ms;
-export const isAfter = (date: Maybe, ms: number, unit?: string | null | void): boolean => msOf(startOf(date, unit)) > ms;
-export const isSame = (date: Maybe, ms: number, unit?: string | null | void): boolean =>
-  msOf(startOf(date, unit)) <= ms && ms <= msOf(endOf(date, unit));
+/** More than any of these can last. Times further apart are never in the same one, which saves looking for its ends. */
+const LONGEST: Record<string, number> = {
+  second: 1e3, minute: 6e4, hour: 72e5, day: 3 * 864e5, date: 3 * 864e5, week: 9 * 864e5, isoWeek: 9 * 864e5, month: 33 * 864e5, quarter: 94 * 864e5, year: 368 * 864e5,
+};
+const farApart = (difference: number, unit: string | null | void) => Math.abs(difference) > (LONGEST[unitName(unit) as string] ?? NaN);
+
+export function isBefore(date: Maybe, ms: number, unit?: string | null | void): boolean {
+  const own = msOf(date);
+  if (!unit || own >= ms || farApart(ms - own, unit)) return own < ms;
+  return msOf(endOf(date, unit)) < ms;
+}
+export function isAfter(date: Maybe, ms: number, unit?: string | null | void): boolean {
+  const own = msOf(date);
+  if (!unit || own <= ms || farApart(ms - own, unit)) return own > ms;
+  return msOf(startOf(date, unit)) > ms;
+}
+export function isSame(date: Maybe, ms: number, unit?: string | null | void): boolean {
+  const own = msOf(date);
+  if (!unit) return own === ms;
+  if (farApart(ms - own, unit)) return false;
+  return own > ms ? msOf(startOf(date, unit)) <= ms : ms <= msOf(endOf(date, unit));
+}
 
 export function isBetween(date: Maybe, start: number, end: number, unit?: string | null | void, bounds = '()'): boolean {
   if (!date || Number.isNaN(start) || Number.isNaN(end)) return false;

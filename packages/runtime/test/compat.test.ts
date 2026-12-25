@@ -142,3 +142,52 @@ it('has everything Moment has', () => {
   expect(missing(real.fn, ours.fn)).toEqual([]);
   expect(missing((real.duration as any).fn, (ours.duration as any).fn)).toEqual([]);
 });
+
+it('tells the same about invalid dates', () => {
+  for (const read of [(m: typeof real) => m(null), (m) => m(''), (m) => m.utc(''), (m) => m.utc('2024-13-40'), (m) => m.parseZone(null as any), (m) => m('2024-13-40').utc()] as ((m: typeof real) => Moment)[]) {
+    const about = (m: Moment) => [m.zoneAbbr(), m.inspect(), m.creationData().isUTC, m.format(), m.locale('fr').format()];
+    expect(about(read(ours)), String(read)).toEqual(about(read(real)));
+  }
+  const flags = (moment: typeof real) => moment('Mon, 25 Dec 1995 13:30:00 GMT').parsingFlags().overflow;
+  expect(flags(ours)).toBe(flags(real));
+});
+
+it("prints the zone's name when it was asked for, also if it is the computer's own", () => {
+  for (const moment of [real, ours]) {
+    expect(moment.tz('2024-01-01', 'America/New_York').format('z')).toBe('EST');
+    expect(moment('2024-01-01').format('z')).toBe('');
+  }
+});
+
+it('sees changes from outside, after it has worked out a date', () => {
+  const date = ours('2024-01-15T12:00:00Z');
+  expect(date.format('D HH')).toBe('15 07');
+  date.toDate().setDate(1); // a copy
+  (date as any)._d.setUTCDate(20); // what some plugins do
+  expect(date.format('D HH')).toBe('20 07');
+  process.env.TZ = 'Asia/Tokyo';
+  try {
+    expect([date.format('D HH'), date.hour()]).toEqual(['20 21', 21]);
+  } finally {
+    process.env.TZ = 'America/New_York';
+  }
+});
+
+it('works inside a proxy, as in Vue, and compares field by field, as in tests', () => {
+  const [a, b] = [ours('2024-01-15'), ours('2024-01-15')];
+  const proxy = new Proxy(a, {});
+  expect(proxy.add(1, 'day').format('L')).toBe('01/16/2024');
+  expect(ours(proxy).startOf('month').format('L')).toBe('01/01/2024');
+  b.add(1, 'day');
+  b.format();
+  expect(b).toEqual(a);
+});
+
+it('compares by unit like Moment, close to the edges and far from them', () => {
+  for (let i = 0; i < 4000; i++) {
+    const [ms, unit] = [Date.UTC(1995, 0, 1) + int(0, 1.2e12), any([...UNITS, 'date', 'weekday', 'nothing'])] as [number, any];
+    const other = any([ms, ms + int(-9e7, 9e7), ms + int(-4e10, 4e10), +real(ms).startOf(unit), +real(ms).endOf(unit), +real(ms).endOf(unit) + 1, +real(ms).startOf(unit) - 1]);
+    const compare = (moment: typeof real) => [moment(ms).isBefore(other, unit), moment(ms).isAfter(other, unit), moment(ms).isSame(other, unit)];
+    expect(compare(ours), `${ms} ${other} ${unit}`).toEqual(compare(real));
+  }
+});

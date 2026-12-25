@@ -70,10 +70,19 @@ export function offsetZone(minutes: number): string {
 export const UTC = '+00:00';
 
 /** Moment shows a date in UTC if it doesn't know the time zone. */
-export const zoneId = (zone: string | undefined): string | undefined =>
-  zone === undefined ? undefined : !isZone(zone) || /^(etc\/)?(utc|gmt|uct|zulu)$/i.test(zone) ? UTC : zone;
+export function zoneId(zone: string | undefined): string | undefined {
+  if (zone === undefined) return undefined;
+  let id = ids.get(zone);
+  if (!id) ids.set(zone, (id = !isZone(zone) || /^(etc\/)?(utc|gmt|uct|zulu)$/i.test(zone) ? UTC : zone));
+  return id;
+}
+const ids = new Map<string, string>();
+
+const TWO_DIGITS = Array.from({ length: 100 }, (_, i) => String(i).padStart(2, '0'));
 
 export function pad(value: number, length: number, sign = false): string {
+  if (!sign && length === 2 && value >= 0 && value < 100) return TWO_DIGITS[value];
+  if (!sign && length === 4 && value >= 1000) return String(value);
   const digits = String(Math.abs(value)).padStart(length, '0');
   return (value >= 0 ? (sign ? '+' : '') : '-') + digits;
 }

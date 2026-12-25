@@ -42,6 +42,7 @@ export function simpleDuration(amount: number, unit: string | undefined): Moment
     case 'hour': return { months: 0, days: 0, milliseconds: value * 1e3 * 60 * 60 }; // in the order Moment multiplies
     case 'minute': return { months: 0, days: 0, milliseconds: value * 6e4 };
     case 'second': return { months: 0, days: 0, milliseconds: value * 1e3 };
+    case 'millisecond': return { months: 0, days: 0, milliseconds: value };
     default: return null;
   }
 }
@@ -99,8 +100,9 @@ export function between(from: Clock | null, to: Clock | null): MomentDuration {
 
 function positive(from: Clock, to: Clock): MomentDuration {
   let months = to.month - from.month + (to.year - from.year) * 12;
-  if (addMonths(from, months)!.epochMilliseconds > to.epochMilliseconds) months--;
-  return { months, days: 0, milliseconds: to.epochMilliseconds - addMonths(from, months)!.epochMilliseconds };
+  let reached = addMonths(from, months)!;
+  if (reached.epochMilliseconds > to.epochMilliseconds) reached = addMonths(from, --months)!;
+  return { months, days: 0, milliseconds: to.epochMilliseconds - reached.epochMilliseconds };
 }
 
 // 400 years are 4800 months and 146097 days.
@@ -127,12 +129,10 @@ export function durationAs(duration: MomentDuration, unit: string): number {
 
 const awayFromZero = (value: number) => (value < 0 ? Math.floor(value) : Math.ceil(value));
 
-/** One part of a length written out in years, months, days and so on, like `duration.get(unit)` and `duration.hours()`. */
-export function durationPart(duration: MomentDuration, unit: string): number {
+/** A length written out in years, months, days and so on. */
+export function durationParts(duration: MomentDuration) {
   let { months, days, milliseconds } = duration;
-  if (Number.isNaN(milliseconds)) return NaN;
-  const all = [months, days, milliseconds];
-  if (!all.every((n) => n >= 0) && !all.every((n) => n <= 0)) {
+  if (!(months >= 0 && days >= 0 && milliseconds >= 0) && !(months <= 0 && days <= 0 && milliseconds <= 0)) {
     milliseconds += awayFromZero(toDays(months) + days) * 864e5;
     days = 0;
     months = 0;
@@ -144,17 +144,18 @@ export function durationPart(duration: MomentDuration, unit: string): number {
   const fromDays = truncate(toMonths(days));
   months += fromDays;
   days -= awayFromZero(toDays(fromDays));
-  switch (unitName(unit)) {
-    case 'year': return truncate(months / 12);
-    case 'month': return months % 12;
-    case 'week': return truncate(days / 7);
-    case 'day': return days;
-    case 'hour': return hours % 24;
-    case 'minute': return minutes % 60;
-    case 'second': return seconds % 60;
-    case 'millisecond': return milliseconds % 1000;
-    default: return NaN;
-  }
+  return {
+    milliseconds: milliseconds % 1000, seconds: seconds % 60, minutes: minutes % 60, hours: hours % 24,
+    days, months: months % 12, years: truncate(months / 12),
+  };
+}
+
+/** One part of a length written out in years, months, days and so on, like `duration.get(unit)` and `duration.hours()`. */
+export function durationPart(duration: MomentDuration, unit: string): number {
+  if (Number.isNaN(duration.milliseconds)) return NaN;
+  const parts = durationParts(duration);
+  const name = unitName(unit);
+  return name === 'week' ? truncate(parts.days / 7) : (parts[`${name}s` as keyof typeof parts] ?? NaN);
 }
 
 /** Words for a length of time, such as `2 hours`, or `in 2 hours` with `suffix`. Like `duration.humanize(suffix)`. */
@@ -164,23 +165,19 @@ export function humanize(duration: MomentDuration, suffix = false): string {
   const size = { months: Math.abs(duration.months), days: Math.abs(duration.days), milliseconds: Math.abs(duration.milliseconds) };
   const as = (unit: string) => settings.round(durationAs(size, unit));
   const under = (value: number, unit: string) => value < (settings.threshold(unit) ?? 0);
-  const [seconds, minutes, hours, days, weeks, months, years] = ['s', 'm', 'h', 'd', 'w', 'M', 'y'].map(as);
-  const inWeeks = settings.threshold('w') !== null;
-  const [unit, value]: [string, number] =
-    seconds <= (settings.threshold('ss') ?? 0) ? ['s', seconds]
-    : under(seconds, 's') ? ['ss', seconds]
-    : minutes <= 1 ? ['m', 1]
-    : under(minutes, 'm') ? ['mm', minutes]
-    : hours <= 1 ? ['h', 1]
-    : under(hours, 'h') ? ['hh', hours]
-    : days <= 1 ? ['d', 1]
-    : under(days, 'd') ? ['dd', days]
-    : inWeeks && weeks <= 1 ? ['w', 1]
-    : inWeeks && under(weeks, 'w') ? ['ww', weeks]
-    : months <= 1 ? ['M', 1]
-    : under(months, 'M') ? ['MM', months]
-    : years <= 1 ? ['y', 1]
-    : ['yy', years];
+  const pick = (): [string, number] => {
+    let count = as('s');
+    if (count <= (settings.threshold('ss') ?? 0)) return ['s', count];
+    if (under(count, 's')) return ['ss', count];
+    for (const name of settings.threshold('w') === null ? ['m', 'h', 'd', 'M'] : ['m', 'h', 'd', 'w', 'M']) {
+      count = as(name);
+      if (count <= 1) return [name, 1];
+      if (under(count, name)) return [name + name, count];
+    }
+    count = as('y');
+    return count <= 1 ? ['y', 1] : ['yy', count];
+  };
+  const [unit, value] = pick();
   const difference = durationAs(duration, 'ms');
   let words = current.relativeTime(value || 1, !suffix, unit, difference > 0);
   if (suffix) words = current.pastFuture(difference, words);

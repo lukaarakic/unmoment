@@ -175,7 +175,8 @@ const milliseconds = (digits: string) => toInt(Number(`0.${digits}`) * 1000);
 
 /** The number in two digits of a text, or NaN. */
 function two(text: string, at: number): number {
-  const [tens, ones] = [text.charCodeAt(at) - 48, text.charCodeAt(at + 1) - 48];
+  const tens = text.charCodeAt(at) - 48;
+  const ones = text.charCodeAt(at + 1) - 48;
   return tens >= 0 && tens <= 9 && ones >= 0 && ones <= 9 ? tens * 10 + ones : NaN;
 }
 
@@ -191,7 +192,10 @@ export function commonDate(text: unknown, reader: Reader): Parsed | null {
   const month = two(text, 5) - 1;
   const day = two(text, 8);
   if (!(year >= 100) || text.charCodeAt(4) !== DASH || text.charCodeAt(7) !== DASH) return null;
-  let [hour, minute, second, ms] = [0, 0, 0, 0];
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+  let ms = 0;
   let offset: number | undefined;
   let at = 10;
   if (text.length > 10) {
@@ -214,7 +218,8 @@ export function commonDate(text: unknown, reader: Reader): Parsed | null {
       offset = 0;
       at += 1;
     } else if ((sign === PLUS || sign === DASH) && text.charCodeAt(at + 3) === COLON) {
-      const [hours, minutes] = [two(text, at + 1), two(text, at + 4)];
+      const hours = two(text, at + 1);
+      const minutes = two(text, at + 4);
       offset = (hours * 60 + minutes) * (sign === DASH ? -1 : 1) || 0;
       if (Number.isNaN(hours) || !(minutes < 60) || offset < -720 || offset > 840) return null;
       at += 6;
@@ -227,6 +232,8 @@ export function commonDate(text: unknown, reader: Reader): Parsed | null {
 
 /** The format Moment finds in a text that `commonDate` can read. */
 export function commonDateFormat(text: string): string {
+  if (text.length === 10) return 'YYYY-MM-DD';
+  if (text.length === 24 && text[19] === '.' && text[10] === 'T') return 'YYYY-MM-DDTHH:mm:ss.SSSSZ';
   const time = text.slice(11);
   return 'YYYY-MM-DD' + (time && text[10] + 'HH:mm' + (time[5] === ':' ? ':ss' : '') + (time.includes('.') ? '.SSSS' : '') + (/[Z+-]/.test(time) ? 'Z' : ''));
 }
@@ -590,8 +597,13 @@ function parseRfc2822(text: string): Parsed | null {
     const hhmm = parseInt(numeric, 10);
     offset = ((hhmm - (hhmm % 100)) / 100) * 60 + (hhmm % 100);
   }
-  const inRange = day >= 1 && day <= daysInMonth(year, month) && +minute <= 59 && +second <= 59 && (+hour <= 23 || (+hour === 24 && +minute === 0 && +second === 0));
-  return { ms: inRange ? Date.UTC(year, month, day, +hour, +minute, +second) - offset * 60_000 : NaN, offset, flags: newFlags({ rfc2822: true }) };
+  const overflow =
+    day < 1 || day > daysInMonth(year, month) ? 2
+    : +hour > 23 && !(+hour === 24 && +minute === 0 && +second === 0) ? 3
+    : +minute > 59 ? 4
+    : +second > 59 ? 5
+    : -1;
+  return { ms: overflow < 0 ? Date.UTC(year, month, day, +hour, +minute, +second) - offset * 60_000 : NaN, offset, flags: newFlags({ rfc2822: true, overflow }) };
 }
 
 export function parseText(text: string, reader: Reader): Parsed {

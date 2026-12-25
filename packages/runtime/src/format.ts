@@ -35,7 +35,7 @@ function eraOf(date: Clock): { name: string; abbr: string; narrow: string; year:
   return { ...era, year: (date.year - first) * (era.since <= era.until ? 1 : -1) + era.offset };
 }
 
-const isSystemZone = (date: Clock) => !date.zone || date.zone === systemZone();
+const isSystemZone = (date: Clock) => !date.zone || (date.fromTemporal && date.zone === systemZone());
 
 /** Prints one token. `format` is the whole format, as some languages change the case of names with what is around them. */
 type Printer = (date: Clock, words: Language, format: string) => string;
@@ -121,9 +121,23 @@ interface Ready { whole: string; print: Printer[] }
 /** What each list of tokens prints. The lists come from a cache, so a format gets the same one every time. */
 const ready = new WeakMap<string[], Ready>();
 
+/** Tokens that are often together, which are faster to print at once. */
+const RUNS: Record<string, Printer> = {
+  'YYYY-MM-DD': (d) => `${pad(d.year, 4)}-${pad(d.month, 2)}-${pad(d.day, 2)}`,
+  'HH:mm:ss': (d) => `${pad(d.hour, 2)}:${pad(d.minute, 2)}:${pad(d.second, 2)}`,
+  'HH:mm': (d) => `${pad(d.hour, 2)}:${pad(d.minute, 2)}`,
+};
+
 function prepare(tokens: string[]): Ready {
   let found = ready.get(tokens);
-  if (!found) ready.set(tokens, (found = { whole: tokens.join(''), print: tokens.map(printer) }));
+  if (found) return found;
+  const print: Printer[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const size = [5, 3].find((n) => Object.hasOwn(RUNS, tokens.slice(i, i + n).join('')));
+    print.push(size ? RUNS[tokens.slice(i, i + size).join('')] : printer(tokens[i]));
+    if (size) i += size - 1;
+  }
+  ready.set(tokens, (found = { whole: tokens.join(''), print }));
   return found;
 }
 

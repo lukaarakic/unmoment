@@ -20,22 +20,26 @@ export interface MomentLike {
 }
 export const isMomentLike = (value: any): value is MomentLike => value != null && value._isAMomentObject === true;
 
-function readerFor(zone: string | undefined, strict: boolean): Reader {
-  // Moment takes the time once, also when it tries several formats.
-  let sampled: number | undefined;
-  return {
-    utc: zone === UTC,
-    strict,
-    dateInUtc: zone !== undefined,
-    today(utc) {
-      const now = new Date((sampled ??= settings.now()));
-      if (utc) return [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
-      const date = clockAt(sampled, zone && zone !== UTC ? zone : '')!;
-      return [date.year, date.month - 1, date.day];
-    },
-    toMs: ([year, month, day, ...time], utc) =>
-      clockFromWall(utc ? UTC : (zone ?? localZone()), year, month, day, ...time)?.epochMilliseconds ?? NaN,
-  };
+class ZoneReader implements Reader {
+  readonly utc: boolean;
+  readonly dateInUtc: boolean;
+  /** Moment takes the time once, also when it tries several formats. */
+  private sampled: number | undefined;
+
+  constructor(private readonly zone: string | undefined, readonly strict: boolean) {
+    this.utc = zone === UTC;
+    this.dateInUtc = zone !== undefined;
+  }
+  today(utc: boolean): number[] {
+    const now = new Date((this.sampled ??= settings.now()));
+    if (utc) return [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
+    const date = clockAt(this.sampled, this.utc ? '' : (this.zone ?? ''))!;
+    return [date.year, date.month - 1, date.day];
+  }
+  toMs(parts: number[], utc: boolean): number {
+    const zone = utc ? UTC : (this.zone ?? localZone());
+    return clockFromWall(zone, parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6])?.epochMilliseconds ?? NaN;
+  }
 }
 
 /**
@@ -44,6 +48,11 @@ function readerFor(zone: string | undefined, strict: boolean): Reader {
  */
 export function readValue(input: unknown, zone?: string, formats?: Format | Format[], strict = false, flags = false): Parsed & { zone?: string } {
   if (formats === undefined) {
+    if (typeof input === 'string' && input !== '' && !flags) {
+      input = language().preparse(input);
+      const reader = new ZoneReader(zone, strict);
+      return commonDate(input, reader) ?? parseText(input as string, reader);
+    }
     if (typeof input === 'number') return { ms: input };
     if (input instanceof Date) return { ms: input.getTime() };
   }
@@ -59,8 +68,8 @@ export function readValue(input: unknown, zone?: string, formats?: Format | Form
   if (tag === 'Date') return { ms: (input as Date).getTime() };
   if ((tag === 'Object' || tag === 'Array') && Object.getOwnPropertyNames(input).length === (tag === 'Array' ? 1 : 0)) input = undefined;
   if (typeof input === 'string') input = language().preparse(input);
-  const reader = readerFor(zone, strict);
-  const common = flags ? null : formats ? commonFormat(input, formats, reader) : commonDate(input, reader);
+  const reader = new ZoneReader(zone, strict);
+  const common = flags || !formats ? null : commonFormat(input, formats, reader);
   if (common) return common;
   if (formats) return parseFormat('' + input, formats, reader);
   if (input === undefined) return { ms: settings.now() };

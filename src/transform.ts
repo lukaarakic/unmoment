@@ -2,7 +2,7 @@ import type { Binding, NodePath } from '@babel/traverse';
 import type { API, FileInfo, JSCodeshift, Options } from 'jscodeshift';
 import { Analyzer, STATIC } from './analyze';
 import { SourceEditor } from './edits';
-import { PLUGINS, projectSettings } from './project';
+import { canReplaceMoment, PLUGINS, projectSettings } from './project';
 import { typesFor } from './types';
 
 /**
@@ -52,7 +52,7 @@ function simplerDate(j: JSCodeshift, node: any, orNow: boolean): any {
 }
 
 /** What was done to all files so far, for the command line to report. */
-export const summary = { converted: 0, skipped: 0, usesHelpers: false, needsMoment: null as string | null };
+export const summary = { converted: 0, skipped: 0, usesHelpers: false, needsMoment: null as string | null, canReplaceMoment: false };
 
 export default function transformer(file: FileInfo, api: API, options: Options = {}) {
   if (!file.source.includes('moment')) return file.source;
@@ -83,7 +83,10 @@ function transformScript(file: FileInfo, api: API, options: Options) {
   const project = projectSettings(file.path, file.source);
   // What stays a Moment object can come from unmoment-runtime too, so that nothing needs Moment itself.
   const standIn = useHelpers && !options['keep-moment'] && !project.needsMoment;
-  if (useHelpers && !options['keep-moment']) summary.needsMoment ??= project.needsMoment;
+  if (useHelpers && !options['keep-moment'] && project.needsMoment) {
+    summary.canReplaceMoment = summary.needsMoment ? summary.canReplaceMoment && canReplaceMoment(project.needsMoment) : canReplaceMoment(project.needsMoment);
+    summary.needsMoment ??= project.needsMoment;
+  }
   const imports = standIn ? findMomentImports(ast) : [];
   if (values.size === 0 && mocks.length === 0 && imports.length === 0) return file.source;
 

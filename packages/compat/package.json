@@ -1,0 +1,28 @@
+{
+  "name": "unmoment-compat",
+  "version": "2.31.0",
+  "description": "Takes the place of Moment.js and moment-timezone without changing any code, and runs on Temporal",
+  "keywords": ["moment", "moment-timezone", "temporal", "date", "migration", "drop-in"],
+  "license": "MIT",
+  "homepage": "https://lukaarakic.github.io/unmoment/",
+  "author": "lukaarakic",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaarakic/unmoment.git",
+    "directory": "packages/compat"
+  },
+  "main": "./moment.js",
+  "typings": "./moment.d.ts",
+  "files": ["*.js", "*.d.ts", "locale", "min", "dist", "builds", "data"],
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "temporal-polyfill": "^1.0.9",
+    "unmoment-runtime": "^0.2.0"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "unmoment",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Codemod that migrates Moment.js code to the JavaScript Temporal API",
   "keywords": [
     "moment",
@@ -34,7 +34,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "npm run build:converter && npm run build -w unmoment-runtime",
+    "build": "npm run build:converter && npm run build -w unmoment-runtime && npm run build -w unmoment-compat",
     "build:converter": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p .",
     "build:page": "node scripts/page.mjs",
     "pretest": "npm run build",

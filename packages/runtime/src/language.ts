@@ -167,6 +167,7 @@ export function useSettings(changed: Partial<Settings>): void {
 /** Runs something in another language. */
 export function inLanguage<T>(other: Language, run: () => T): T {
   const before = settings.language;
+  if (before() === other) return run();
   settings.language = () => other;
   try {
     return run();

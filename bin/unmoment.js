@@ -90,7 +90,10 @@ for (const file of files) {
 const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
 console.log(`\nLooked at ${count(files.length, 'file')}${dry ? ', and would change' : ' and changed'} ${changed}${failed ? `. ${failed} could not be converted` : ''}.`);
 console.log(`Converted ${count(summary.converted, 'expression')}, and left ${count(summary.skipped, 'comment')} for you to look at.`);
-if (summary.needsMoment) console.log(`The project still needs Moment, because ${summary.needsMoment}.`);
+if (summary.needsMoment) {
+  console.log(`The project still needs Moment, because ${summary.needsMoment}.`);
+  if (summary.canReplaceMoment) console.log('To run that on Temporal too, let unmoment-compat take the place of Moment:\n  https://github.com/lukaarakic/unmoment#replacing-moment-without-changing-code');
+}
 if (summary.usesHelpers) {
   console.log(`The converted code needs unmoment-runtime:\n  ${installCommand()} unmoment-runtime${flags.has('--polyfill') ? ' temporal-polyfill' : ''}`);
 }

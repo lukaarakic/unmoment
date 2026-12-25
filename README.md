@@ -128,6 +128,8 @@ Run unmoment on the whole project at once, so that all files switch together. Us
 unmoment finds these through imports, `package.json` and installed packages. It can miss a library that isn't installed.
 If one of yours exchanges Moment objects with your code, use `--keep-moment`.
 
+For the first two, there is [another way](#replacing-moment-without-changing-code).
+
 **These plugins work without Moment.** unmoment changes their imports to a copy in `unmoment-runtime` that runs on
 Temporal, and your calls to them stay as they are:
 
@@ -141,14 +143,40 @@ Temporal, and your calls to them stay as they are:
 
 Each plugin's own tests give the same results there as with Moment.
 
+## Replacing Moment without changing code
+
+`unmoment-compat` is the stand-in under Moment's name, so it also reaches the libraries you use. Add this to `package.json`
+and install again:
+
+```json
+{
+  "dependencies": {
+    "moment": "npm:unmoment-compat@^2.31.0"
+  },
+  "overrides": {
+    "moment": "npm:unmoment-compat@^2.31.0",
+    "moment-timezone": "npm:unmoment-compat@^2.31.0"
+  }
+}
+```
+
+If your own code uses `moment-timezone`, change it under `dependencies` in the same way. Yarn calls `overrides` `resolutions`,
+and pnpm has it in `pnpm-workspace.yaml`.
+
+These gave the same results as with Moment: `react-dates`, antd 4, `react-datetime`, `react-moment`, `chartjs-adapter-moment`,
+`moment-hijri`, `moment-recur`, `moment-round` and `moment-fquarter`. Run your tests for others. It brings `temporal-polyfill`
+along and uses it only where Temporal is missing. Time zones of your own, with `moment.tz.add()`, don't work.
+
+You can still run unmoment on your code afterwards, to move it to real Temporal dates.
+
 ## How fast the result is
 
 Time for eight common jobs, such as reading, printing and comparing dates, on average. Moment is 1, and lower is faster:
 
 | | Time |
 | --- | --- |
-| **Functions from unmoment-runtime** | **0.22** |
-| **The stand-in for Moment** | **0.23** |
+| **Functions from unmoment-runtime** | **0.16** |
+| **The stand-in for Moment** | **0.16** |
 | date-fns | 0.52 |
 | Day.js | 0.55 |
 | Luxon | 0.84 |

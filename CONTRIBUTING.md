@@ -9,8 +9,9 @@ npm install
 npm test
 ```
 
-The repository has two packages: `unmoment` (the converter, in `src/`) and `unmoment-runtime` (the functions that
-converted code calls, in `packages/runtime/`). Run `npm run build` after changing either.
+The repository has three packages: `unmoment` (the converter, in `src/`), `unmoment-runtime` (the functions that
+converted code calls, in `packages/runtime/`) and `unmoment-compat` (files with the names Moment's have, which lead to the
+runtime, in `packages/compat/`). Run `npm run build` after changing either.
 
 The runtime also has a stand-in for Moment itself, in `packages/runtime/src/compat/`. `scripts/moment-tests.cjs` runs Moment's
 own test suite against it, and explains how at the top.

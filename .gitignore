@@ -4,3 +4,9 @@ dist/
 /packages/runtime/locales.js
 /packages/runtime/compat.d.ts
 /packages/runtime/plugins/
+/packages/compat/*.js
+/packages/compat/*.d.ts
+/packages/compat/locale/
+/packages/compat/min/
+/packages/compat/builds/
+/packages/compat/data/

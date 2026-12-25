@@ -22,6 +22,7 @@ const zones = `
     name: string;
     abbr(timestamp: number): string;
     utcOffset(timestamp: number): number;
+    parse(timestamp: number): number;
   }
 
   interface MomentTimezone {
@@ -36,6 +37,13 @@ const zones = `
     names(): string[];
     zone(name: string): MomentZone | null;
     setDefault(timezone?: string): typeof moment;
+    zoneExists(name: string): boolean;
+    /** These do nothing for zones that JavaScript knows, and throw for others. */
+    add(packed: string | string[]): void;
+    link(packed: string | string[]): void;
+    load(data: { version: string; zones: string[]; links: string[] }): void;
+    version: string;
+    dataVersion: string;
   }
   export const tz: MomentTimezone;
 

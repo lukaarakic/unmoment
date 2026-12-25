@@ -1,4 +1,4 @@
-import { durationAs, durationPart, humanize, readDuration, type MomentDuration } from '../duration.js';
+import { durationAs, durationParts, humanize, readDuration, simpleDuration, type MomentDuration } from '../duration.js';
 import { inLanguage, settings, type Language } from '../language.js';
 import { unitName } from '../names.js';
 import { truncate } from '../temporal.js';
@@ -21,7 +21,8 @@ export class Duration {
   _locale: Language & { _abbr: string };
 
   constructor(input?: any, unit?: string) {
-    const { valid, months, days, milliseconds } = readDuration(input, unit);
+    const simple = typeof input === 'number' && !Number.isNaN(input) && simpleDuration(input, unitName(unit || 'ms'));
+    const { valid = true, months, days, milliseconds }: MomentDuration & { valid?: boolean } = simple || readDuration(input, unit);
     this._isValid = valid;
     this._milliseconds = milliseconds;
     this._days = days;
@@ -31,8 +32,7 @@ export class Duration {
   }
 
   _bubble(): this {
-    const parts = this._parts();
-    for (const unit of ['milliseconds', 'seconds', 'minutes', 'hours', 'days', 'months', 'years']) this._data[unit] = durationPart(parts, unit);
+    this._data = durationParts(this._parts());
     return this;
   }
 

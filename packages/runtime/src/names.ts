@@ -43,7 +43,9 @@ const LONG = /(\[[^\[]*\])|(\\)?(LTS|LT|LL?L?L?|l{1,4})/g;
 function expand(format: string): string {
   const { longDateFormat } = language();
   for (let i = 0; i < 6 && format.search(LONG) >= 0; i++) {
-    format = format.replace(LONG, (text) => longDateFormat.call(language(), text) || text);
+    const next = format.replace(LONG, (text) => longDateFormat.call(language(), text) || text);
+    if (next === format) break;
+    format = next;
   }
   return format;
 }
@@ -51,6 +53,7 @@ function expand(format: string): string {
 const cache = new Map<string, string[]>();
 /** Formats that mean the same in every language. */
 const withoutLong = new Map<string, string[]>();
+const isLong = (format: string) => format.match(LONG)?.some((text) => text[0] !== '[' && text[0] !== '\\') ?? false;
 
 /** Splits a format such as `MMM D [at] HH:mm` into its tokens. */
 export function tokensOf(format: string): string[] {
@@ -63,7 +66,7 @@ export function tokensOf(format: string): string[] {
     if (cache.size > 500) cache.clear();
     cache.set(expanded, tokens);
   }
-  if (format.search(LONG) < 0) {
+  if (!isLong(format)) {
     if (withoutLong.size > 500) withoutLong.clear();
     withoutLong.set(format, tokens);
   }

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import jscodeshift from 'jscodeshift';
 import { applyTransform } from 'jscodeshift/src/testUtils';
 import { describe, expect, it } from 'vitest';
+import { canReplaceMoment } from '../src/project';
 import * as transform from '../src/transform';
 
 const dir = join(__dirname, 'fixtures');
@@ -178,4 +179,11 @@ describe('plugins of Moment', () => {
     const source = "if (typeof moment === 'undefined') {\n  var moment = require('moment');\n}\nshow(moment().valueOf());";
     expect(run(source)).toBe(source.replace("'moment'", "'unmoment-runtime/compat'"));
   });
+});
+
+it('knows when unmoment-compat can take the place of Moment', () => {
+  for (const reason of ['react-dates', 'antd 4 or older', '@date-io/moment', 'moment-hijri']) expect(canReplaceMoment(`it uses ${reason}`), reason).toBe(true);
+  for (const reason of ['it uses .updateOffset=f', 'it uses moment/src/lib', 'some files load it with define()', 'it shares Moment with the projects that use it (a peer dependency)']) {
+    expect(canReplaceMoment(reason), reason).toBe(false);
+  }
 });

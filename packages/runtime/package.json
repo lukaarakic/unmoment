@@ -1,6 +1,6 @@
 {
   "name": "unmoment-runtime",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Reads, compares and prints Temporal dates exactly the way Moment.js does",
   "keywords": [
     "moment",
