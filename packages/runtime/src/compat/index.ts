@@ -1,4 +1,4 @@
-import { Clock, clockAt, inZoneOf, keepWall, offsetOf, toTemporal } from '../clock.js';
+import { Clock, clockAt, inZoneOf, keepWall, offsetOf, offsetsUntil, toTemporal } from '../clock.js';
 import { formatDate, relativeTo } from '../format.js';
 import { inLanguage, settings, useSettings, type Language } from '../language.js';
 import { unitName, unitValues } from '../names.js';
@@ -6,7 +6,7 @@ import { ISO_8601, RFC_2822, commonDateFormat, newFlags, offsetFromText, type Fl
 import { isMomentLike, readValue } from '../read.js';
 import { UTC, isZone, offsetZone, systemZone, truncate, zoneId, type Zoned } from '../temporal.js';
 import * as units from '../units.js';
-import { knownZones } from '../zone-names.js';
+import { abbreviation, knownZones, nameChanges } from '../zone-names.js';
 import { ISO_WEEK, localeWeek, weeksInYear, type WeekRule } from '../weeks.js';
 import { Duration, showMethods } from './duration.js';
 import { connect, defineLocale, getLocale, getSetGlobalLocale, listLocales, updateLocale } from './locale.js';
@@ -17,12 +17,6 @@ import { connect, defineLocale, getLocale, getSetGlobalLocale, listLocales, upda
  */
 
 type Locale = Language & Record<string, any>;
-interface ZoneInfo {
-  name: string;
-  /** For Moment itself, if it is given one of these dates. */
-  utcOffset(ms: number): number;
-  abbr(ms: number): string;
-}
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 const isPlainObject = (value: unknown): value is Record<string, any> => Object.prototype.toString.call(value) === '[object Object]';
@@ -40,17 +34,54 @@ function deprecated(name: string | null, message: string): void {
 
 // ---- Dates ----
 
+/** Until when moment-timezone knows the changes of a zone. */
+const LAST_CHANGE = Date.UTC(2500, 0, 1);
+
+/** A zone as moment-timezone has it. Some code walks through its changes: `offsets[i]` and `abbrs[i]` are for the time before `untils[i]`. */
+class ZoneInfo {
+  private _changes: { untils: number[]; offsets: number[]; abbrs: string[] } | undefined;
+  constructor(public name: string) {}
+
+  utcOffset(ms: number): number { return -offsetOf(clockAt(Number(ms), this.name)!); }
+  abbr(ms: number): string { return formatDate(clockAt(Number(ms), this.name), 'z'); }
+  offset(ms: number): number { return this.utcOffset(ms); }
+
+  get untils() { return this._all().untils; }
+  get offsets() { return this._all().offsets; }
+  get abbrs() { return this._all().abbrs; }
+
+  /** The offset at a wall-clock time, given as if it were UTC. */
+  parse(wall: number): number {
+    const { untils, offsets } = this;
+    const i = untils.findIndex((until, at) => Number(wall) < until - Math.min(offsets[at], offsets[at + 1] ?? Infinity) * 6e4);
+    return offsets[i < 0 ? offsets.length - 1 : i];
+  }
+
+  private _all() {
+    if (this._changes) return this._changes;
+    const offsets = offsetsUntil(this.name, LAST_CHANGE);
+    const all = { untils: [] as number[], offsets: [] as number[], abbrs: [] as string[] };
+    const times = new Set([...offsets.map(({ since }) => since), ...nameChanges(this.name)]);
+    let at = 0;
+    for (const time of [...times].sort((a, b) => a - b)) {
+      while (at + 1 < offsets.length && offsets[at + 1].since <= time) at++;
+      const offset = -offsets[at].offset / 6e4 || 0;
+      const abbr = abbreviation(this.name, time, -offset) ?? this.abbr(Math.max(time, -8e15));
+      if (offset === all.offsets.at(-1) && abbr === all.abbrs.at(-1)) continue;
+      if (all.offsets.length) all.untils.push(time);
+      all.offsets.push(offset);
+      all.abbrs.push(abbr);
+    }
+    all.untils.push(Infinity);
+    return (this._changes = all);
+  }
+}
+
 const zones = new Map<string, ZoneInfo>();
 
 function zoneInfo(name: string): ZoneInfo {
   name = knownZones().get(name.toLowerCase().replace(/ /g, '_'))?.name ?? name;
-  if (!zones.has(name)) {
-    zones.set(name, {
-      name,
-      utcOffset: (ms) => -offsetOf(clockAt(Number(ms), name)!),
-      abbr: (ms) => formatDate(clockAt(Number(ms), name), 'z'),
-    });
-  }
+  if (!zones.has(name)) zones.set(name, new ZoneInfo(name));
   return zones.get(name)!;
 }
 

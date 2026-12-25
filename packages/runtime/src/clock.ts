@@ -131,6 +131,18 @@ function findPeriod(ms: number, zone: string): Period {
   };
 }
 
+/** The offsets of a zone up to some time, each with the time it starts. Only the first if this version of Temporal can't tell. */
+export function offsetsUntil(zone: string, to: number): { since: number; offset: number }[] {
+  let date = temporal().Instant.fromEpochMilliseconds(-8e15).toZonedDateTimeISO(zone);
+  const found = [{ since: -Infinity, offset: date.offsetNanoseconds / 1e6 }];
+  for (;;) {
+    const next = date.getTimeZoneTransition?.('next');
+    if (!next || next.epochMilliseconds >= to) return found;
+    date = next;
+    found.push({ since: date.epochMilliseconds, offset: date.offsetNanoseconds / 1e6 });
+  }
+}
+
 /** How far a zone is ahead of UTC at some time, in milliseconds. */
 function offsetAt(ms: number, zone: string): number {
   if (zone) return periodAt(ms, zone).offset;

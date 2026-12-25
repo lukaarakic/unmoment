@@ -142,3 +142,17 @@ it('has everything Moment has', () => {
   expect(missing(real.fn, ours.fn)).toEqual([]);
   expect(missing((real.duration as any).fn, (ours.duration as any).fn)).toEqual([]);
 });
+
+it('knows the clock changes of a zone', () => {
+  for (const name of [...ZONES, 'Europe/London', 'Asia/Pyongyang', 'Africa/Casablanca', 'Australia/Lord_Howe', 'America/St_Johns']) {
+    const [a, b] = [real, ours].map((moment) => moment.tz.zone(name)!);
+    const changes = (zone: typeof a) => zone.untils.map((until, i) => `${until} ${zone.offsets[i]} ${zone.abbrs[i]}`).slice(zone.untils.findIndex((until) => until > 0));
+    expect(changes(b), name).toEqual(changes(a));
+    for (const until of a.untils.filter((time) => time > 0 && time < 2e12)) {
+      for (const hours of [-3, -1.5, -0.5, 0, 0.5, 1.5, 3]) {
+        const wall = until - a.utcOffset(until) * 6e4 + hours * 36e5;
+        expect(b.parse(wall), `${name} ${wall}`).toBe(a.parse(wall));
+      }
+    }
+  }
+});
