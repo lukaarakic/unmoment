@@ -14,12 +14,18 @@ export interface ProjectSettings {
 }
 
 const LANGUAGE =
-  /moment(-runtime)?\/(dist\/|src\/)?locale|moment\/min\/|moment-with-locales|\.(update|define)Locale\(|\.relativeTime(Threshold|Rounding)\(|\bmoment\.(calendarFormat|defaultFormat(Utc)?)\s*=[^=]|\.locale\((?!\s*\)|\s*(['"`])en\3\s*\))/;
+  /moment(-runtime)?\/(dist\/|src\/)?locale|moment\/min\/|moment-with-locales|\.(update|define)Locale\(|\.relativeTime(Threshold|Rounding)\(|\bmoment\.(calendarFormat|defaultFormat(Utc)?)\s*=[^=]|\.loadP(?:ersian|ashto)|\.locale\((?!\s*\)|\s*(['"`])en\3\s*\))/;
 const TIME_ZONE = /\.tz\.setDefault\(/;
 const CLOCK = /\bmoment\.now\s*=[^=]/;
+/** Plugins that unmoment-runtime has a copy of, which extends the stand-in for Moment. */
+export const PLUGINS = ['moment-range', 'moment-duration-format', 'moment-business-days', 'moment-precise-range-plugin', 'moment-jalaali'];
+/** These only use the dates they are given, so they work with the stand-in as they are. */
+const HARMLESS = ['moment-business', 'moment-parseformat'];
 /** Plugins add methods to Moment itself. The others in this list only change how it is bundled. */
-const PLUGIN = /(?:from|require\(|import\(?)\s*(['"])(moment-(?!timezone\1|mini\1|[\w-]*webpack-plugin)[\w-]+)/;
-const INSIDES = /\.updateOffset\b|_getDefaultDateParts|\.isDSTShifted\(|\.tz\.(?!(?:setDefault|guess|names|zone|apply|call|bind)\b)[a-zA-Z]+/;
+const PLUGIN = new RegExp(
+  `(?:from|import|require\\(|import\\()\\s*(['"])((?!(?:${[...PLUGINS, ...HARMLESS, 'moment-timezone', 'moment-mini'].join('|')})\\1|[\\w-]*webpack-plugin)moment-[\\w-]+)`,
+);
+const INSIDES = /\.updateOffset\s*=[^=]|_getDefaultDateParts|\.isDSTShifted\(|\b[mM]oment\w*\.tz\.(?!(?:setDefault|guess|names|zone|apply|call|bind)\b)[a-zA-Z]+/;
 const DEEP_IMPORT = /(?:from|require\(|import\(?)\s*(['"])(moment(?:-timezone)?\/(?!(?:dist\/)?locale\/[\w-]+(?:\.js)?\1|min\/locales(?:\.min)?(?:\.js)?\1|moment(?:\.js)?\1)[^'"]*)/;
 /**
  * Libraries that use the project's copy of Moment themselves. They pass Moment objects to and from the
@@ -95,7 +101,7 @@ function sharesMoment(file: string): string | null {
   for (const name of Object.keys(own.dependencies ?? {})) if (LIBRARY.test(`from '${name}'`)) return `it uses ${name}`;
   for (const name of Object.keys({ ...own.dependencies, ...own.devDependencies })) {
     const installed = read(join(dirname(file), 'node_modules', name, 'package.json'));
-    if (installed.peerDependencies?.moment && !installed.peerDependenciesMeta?.moment?.optional) return `it uses ${name}`;
+    if (![...PLUGINS, ...HARMLESS].includes(name) && installed.peerDependencies?.moment && !installed.peerDependenciesMeta?.moment?.optional) return `it uses ${name}`;
   }
   return null;
 }

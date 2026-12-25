@@ -61,8 +61,8 @@ nav a:first-child{font-weight:800;font-size:20px;margin-right:auto}
 .bar{display:flex;height:76px;margin:34px auto 0;gap:4px}
 .bar i{display:block}
 .bar i:nth-child(1){width:82%;background:var(--red)}
-.bar i:nth-child(2){width:8%;background:light-dark(#f0998f,#d4685a)}
-.bar i:nth-child(3){width:10%;background:light-dark(#d9cbc6,#59443e)}
+.bar i:nth-child(2){width:10%;background:light-dark(#f0998f,#d4685a)}
+.bar i:nth-child(3){width:8%;background:light-dark(#d9cbc6,#59443e)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 48px;margin-top:26px}
 .three b{display:block;font-size:52px;line-height:1;font-weight:800;font-stretch:80%;margin-bottom:10px}
 .three p{color:var(--soft);margin-top:6px}
@@ -149,14 +149,14 @@ export function dueLabel(invoice) {
 
 <section class="band" id="results">
   <h2>9 in 10 calls no longer need Moment</h2>
-  <p>Measured on 1,729 Moment calls in 24 open source projects unmoment had never seen before.</p>
-  <div class="bar" role="img" aria-label="82% become Temporal dates, 8% run on the stand-in, 10% stay on Moment"><i></i><i></i><i></i></div>
+  <p>Measured on 1,729 Moment calls in 24 open source projects picked at random.</p>
+  <div class="bar" role="img" aria-label="82% become Temporal dates, 10% run on the stand-in, 8% stay on Moment"><i></i><i></i><i></i></div>
   <div class="three">
     <div><b>82%</b><h3><i style="background:var(--red)"></i>Become Temporal dates</h3><p>Plain Temporal where nothing can go wrong, and otherwise a helper that gives the same answer as Moment.</p></div>
-    <div><b>8%</b><h3><i style="background:light-dark(#f0998f,#d4685a)"></i>Run on a stand-in</h3><p>Dates that go into a store, class or database keep Moment's interface, with Temporal inside. You can still uninstall Moment.</p></div>
-    <div><b>10%</b><h3><i style="background:light-dark(#d9cbc6,#59443e)"></i>Stay on Moment</h3><p>These projects use Moment plugins, or libraries that share Moment with them. Changing it there could break them.</p></div>
+    <div><b>10%</b><h3><i style="background:light-dark(#f0998f,#d4685a)"></i>Run on a stand-in</h3><p>Dates that go into a store, class or database keep Moment's interface, with Temporal inside. You can still uninstall Moment.</p></div>
+    <div><b>8%</b><h3><i style="background:light-dark(#d9cbc6,#59443e)"></i>Stay on Moment</h3><p>These projects use libraries that share Moment with them, or a plugin unmoment doesn't have yet. Changing it there could break them.</p></div>
   </div>
-  <p class="foot">On the 38 projects used while building it, 71% became Temporal dates and 89% no longer needed Moment.</p>
+  <p class="foot">On the 38 projects used while building it, 71% became Temporal dates and 94% no longer needed Moment.</p>
 </section>
 
 <section class="band tint">
@@ -164,7 +164,7 @@ export function dueLabel(invoice) {
     <div><h2>Checked against Moment itself</h2><p>Same input, same answer, including for month ends, clock changes, empty values and dates that don't exist.</p></div>
     <ul class="checks">
       <li><b>3,931</b><span>of 3,944 tests in Moment's own suite pass on the stand-in. The other 13 test Moment's internals.</span></li>
-      <li><b>2,270</b><span>tests of our own, many of them running next to the real Moment.</span></li>
+      <li><b>2,279</b><span>tests of our own, many of them running next to the real Moment.</span></li>
       <li><b>4,000</b><span>random programs that must end with the same dates on the stand-in as on Moment.</span></li>
     </ul>
   </div>
@@ -207,7 +207,7 @@ npm install ../unmoment/unmoment-runtime-0.1.0.tgz</code></pre></div>
       <p>These places are left alone, because nothing in the code proves a change is safe.</p>
     </div>
     <ul class="keep">
-      <li><strong>Moment plugins</strong>, such as <code>moment-range</code>. The project stays on Moment.</li>
+      <li><strong>Less common Moment plugins</strong>. <code>moment-range</code>, <code>moment-duration-format</code>, <code>moment-business-days</code>, <code>moment-precise-range-plugin</code> and <code>moment-jalaali</code> work without Moment. With others, the project stays on Moment.</li>
       <li><strong>Libraries that share Moment with you</strong>, such as <code>react-dates</code> or antd 4 and older. The project stays on Moment.</li>
       <li><strong>Dates handed to other code</strong>: returned, stored or passed on. They run on the stand-in, and <code>.toTemporal()</code> gives you the real thing when you're ready.</li>
       <li><strong>Vue and Svelte templates</strong>. Only the scripts are converted.</li>

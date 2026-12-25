@@ -39,5 +39,10 @@ m.format('LL');                                 // 'February 29, 2024'
 m.toTemporal();                                 // a Temporal.ZonedDateTime
 ```
 
-It has all of Moment's interface, and every calculation is done by Temporal. Moment plugins don't work with it.
+It has all of Moment's interface, and every calculation is done by Temporal.
+
+Moment plugins that import `moment` themselves don't work with it, but these are included as `unmoment-runtime/plugins/<name>`:
+`moment-range`, `moment-duration-format`, `moment-business-days`, `moment-precise-range-plugin` and `moment-jalaali`.
+They are the plugins' own code, connected to this version of Moment. Add `-polyfilled` to the name to use them with `temporal-polyfill`.
+
 `unmoment-runtime/compat` is a CommonJS module, like Moment itself.

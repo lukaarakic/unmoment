@@ -84,7 +84,7 @@ describe('the stand-in for Moment', () => {
 
   it('is not used when something else needs the same Moment', () => {
     for (const line of [
-      "import 'moment-range';",
+      "import 'moment-recur';",
       "import { DateRangePicker } from 'react-dates';",
       "import { AdapterMoment } from '@mui/x-date-pickers/AdapterMoment';",
       "import { Plugin } from 'obsidian';",
@@ -131,5 +131,51 @@ describe('Vue and Svelte files', () => {
     expect(output).toContain('const shown = moment();');
     expect(output).not.toContain("moment('2024-01-31')");
     expect(output).toContain('</script>\n<style>p { color: red }</style>');
+  });
+});
+
+describe('plugins of Moment', () => {
+  const run = (source: string, options = {}) => transform.default({ path: '/nowhere/x.js', source }, { jscodeshift } as any, options);
+
+  it('come from unmoment-runtime too', () => {
+    const source = [
+      "import Moment from 'moment';",
+      "import { extendMoment } from 'moment-range';",
+      "import 'moment-duration-format';",
+      'const moment = extendMoment(Moment);',
+      "export const days = moment.range('2024-01-01', '2024-02-01').by('day');",
+      "export const length = moment.duration(5, 'hours').format('h:mm');",
+      'export const now = moment().valueOf();',
+    ];
+    expect(run(source.join('\n'))).toBe([
+      "import Moment from 'unmoment-runtime/compat';",
+      "import { extendMoment } from 'unmoment-runtime/plugins/moment-range';",
+      "import 'unmoment-runtime/plugins/moment-duration-format';",
+      ...source.slice(3, 5),
+      '// TODO(unmoment): .format() of a duration is not converted yet.',
+      source[5],
+      'export const now = Temporal.Now.zonedDateTimeISO().epochMilliseconds;',
+    ].join('\n'));
+    expect(run(source.join('\n'), { polyfill: true })).toContain("'unmoment-runtime/plugins/moment-range-polyfilled'");
+    expect(run(source.join('\n'), { 'keep-moment': true })).toContain("'moment-range'");
+  });
+
+  it('keep Moment when unmoment-runtime does not have them', () => {
+    for (const line of ["import 'moment-recur';", "import 'moment-range/dist/other';", "require('moment-hijri');"]) {
+      expect(run(`import moment from 'moment';\n${line}\nshow(moment());`), line).toContain("import moment from 'moment'");
+    }
+    expect(run("import moment from 'moment';\nimport business from 'moment-business';\nshow(moment());")).toContain("'unmoment-runtime/compat'");
+  });
+
+  it('keeps the import of a plugin that gives Moment itself', () => {
+    expect(run("const moment = require('moment-business-days');\nmodule.exports = moment().add(1, 'day').valueOf();")).toBe([
+      "const moment = require('unmoment-runtime/plugins/moment-business-days');",
+      'module.exports = Temporal.Now.zonedDateTimeISO().add({ days: 1 }).epochMilliseconds;',
+    ].join('\n'));
+  });
+
+  it('leaves scripts that may run without require() alone', () => {
+    const source = "if (typeof moment === 'undefined') {\n  var moment = require('moment');\n}\nshow(moment().valueOf());";
+    expect(run(source)).toBe(source.replace("'moment'", "'unmoment-runtime/compat'"));
   });
 });

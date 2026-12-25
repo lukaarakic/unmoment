@@ -2,7 +2,7 @@ import type { Binding, NodePath } from '@babel/traverse';
 import type { API, FileInfo, JSCodeshift, Options } from 'jscodeshift';
 import { Analyzer, STATIC } from './analyze';
 import { SourceEditor } from './edits';
-import { projectSettings } from './project';
+import { PLUGINS, projectSettings } from './project';
 import { typesFor } from './types';
 
 /**
@@ -30,6 +30,7 @@ const CHECK = 'CHECK(unmoment):';
 const MOMENT_ITSELF = new Set([
   'locale', 'localeData', 'locales', 'defineLocale', 'updateLocale', 'months', 'monthsShort', 'weekdays', 'weekdaysShort', 'weekdaysMin',
   'isMoment', 'isDuration', 'isDate', 'normalizeUnits', 'relativeTimeThreshold', 'relativeTimeRounding', 'now',
+  'range', 'rangeFromInterval', 'rangeFromISOString', 'parseZoneRange', 'isRange', 'preciseDiff', // of plugins
 ]);
 
 /** What was done to all files so far, for the command line to report. */
@@ -219,7 +220,7 @@ function transformScript(file: FileInfo, api: API, options: Options) {
 function findMomentImports(ast: any) {
   const found: { literal: any; augments: boolean }[] = [];
   const add = (literal: any, augments = false) => {
-    if (literal?.type === 'StringLiteral' && /^moment(-timezone)?($|\/)/.test(literal.value)) found.push({ literal, augments });
+    if (literal?.type === 'StringLiteral' && (/^moment(-timezone)?($|\/)/.test(literal.value) || PLUGINS.includes(literal.value))) found.push({ literal, augments });
   };
   traverse(ast, {
     ImportDeclaration: ({ node }) => add(node.source),
@@ -242,6 +243,7 @@ function standInFor(name: string, polyfill: boolean): string {
   const language = /^moment\/(?:dist\/)?locale\/([\w-]+)/.exec(name);
   if (language) return `unmoment-runtime/locale/${language[1]}`;
   if (name.startsWith('moment/min/locales')) return 'unmoment-runtime/locales';
+  if (PLUGINS.includes(name)) return `unmoment-runtime/plugins/${name}${polyfill ? '-polyfilled' : ''}`;
   return `unmoment-runtime/compat${polyfill ? '-polyfilled' : ''}`;
 }
 
@@ -262,7 +264,7 @@ function findMomentMocks(ast: any) {
 function findMomentBindings(ast: any) {
   const values = new Set<Binding>();
   const types = new Set<Binding>();
-  const isMoment = (node: any) => isMomentPackage(node?.value);
+  const isMoment = (node: any) => givesMoment(node?.value);
   traverse(ast, {
     Program(program) {
       for (const binding of Object.values(program.scope.bindings)) {
@@ -274,9 +276,18 @@ function findMomentBindings(ast: any) {
           else if (imported === 'Moment') types.add(binding);
         } else if (node.type === 'TSImportEqualsDeclaration') {
           if (isMoment(node.moduleReference.expression)) values.add(binding);
-        } else if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && isMomentRequire(node.init)) {
+        } else if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && isMomentRequire(node.init) && binding.path.parentPath?.parentPath?.isProgram()) {
+          // Not when it is inside an `if`, as in scripts that also work in a browser without require().
           values.add(binding);
         }
+      }
+      // `const moment = extendMoment(Moment)` of moment-range gives back the same function.
+      for (const binding of Object.values(program.scope.bindings)) {
+        const { node } = binding.path as NodePath<any>;
+        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' || binding.constantViolations.length > 0) continue;
+        const { callee, arguments: args } = node.init?.type === 'CallExpression' ? node.init : { callee: null, arguments: [] };
+        const name = callee?.type === 'MemberExpression' ? callee.property.name : callee?.name;
+        if (name === 'extendMoment' && args[0]?.type === 'Identifier' && values.has(program.scope.bindings[args[0].name])) values.add(binding);
       }
       program.stop();
     },
@@ -284,13 +295,18 @@ function findMomentBindings(ast: any) {
   return { values, types };
 }
 
-function isMomentRequire(init: any): boolean {
-  return init?.type === 'CallExpression' && init.callee.name === 'require' && isMomentPackage(init.arguments[0]?.value);
+function isMomentRequire(init: any, accepts = givesMoment): boolean {
+  return init?.type === 'CallExpression' && init.callee.name === 'require' && accepts(init.arguments[0]?.value);
 }
 
 /** moment-timezone gives the same functions as moment, and adds time zones. */
 function isMomentPackage(name: unknown): boolean {
   return typeof name === 'string' && /^(moment(-timezone)?|unmoment-runtime\/compat(-polyfilled)?)$/.test(name);
+}
+
+/** These plugins export Moment itself, with more methods. Their imports have to stay for those. */
+function givesMoment(name: unknown): boolean {
+  return isMomentPackage(name) || (typeof name === 'string' && /^(unmoment-runtime\/plugins\/)?moment-(business-days|precise-range-plugin)(-polyfilled)?$/.test(name));
 }
 
 /** The quote character the file uses for its moment import. */
@@ -324,11 +340,11 @@ function removeUnusedMomentImports(j: JSCodeshift, ast: any, editor: SourceEdito
         const keyword = stmt.importKind === 'type' ? 'import type' : 'import';
         editor.replaceText(stmt.start, stmt.source.start, `${keyword} ${list} from `);
       }
-    } else if (stmt.type === 'TSImportEqualsDeclaration' && unused.has(stmt.id.name)) {
+    } else if (stmt.type === 'TSImportEqualsDeclaration' && unused.has(stmt.id.name) && isMomentPackage(stmt.moduleReference.expression?.value)) {
       editor.removeStatement(stmt);
     } else if (stmt.type === 'VariableDeclaration') {
       const all = stmt.declarations;
-      const i = all.findIndex((d: any) => unused.has(d.id.name) && isMomentRequire(d.init));
+      const i = all.findIndex((d: any) => unused.has(d.id.name) && isMomentRequire(d.init, isMomentPackage));
       if (i < 0) continue;
       if (all.length === 1) editor.removeStatement(stmt);
       else if (i === 0) editor.replaceText(all[0].start, all[1].start, '');

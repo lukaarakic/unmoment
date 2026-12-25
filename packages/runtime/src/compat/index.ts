@@ -120,7 +120,7 @@ export class Moment {
 
   // ---- Reading ----
 
-  isValid(): boolean { return !Number.isNaN(this._d.getTime()); }
+  isValid(): boolean { return !Number.isNaN(this._d.getTime()) && !this._pf?.userInvalidated; }
   valueOf(): number { return this._d.getTime() - (this._offset || 0) * 60_000; }
   unix(): number { return Math.floor(this.valueOf() / 1000); }
   toDate(): Date { return new Date(this.valueOf()); }
@@ -352,7 +352,7 @@ export class Moment {
   }
   localeData(): Locale { return this._locale; }
   /** What was wrong with the text this date was read from. */
-  parsingFlags(): Flags { return { ...(this._pf ?? newFlags()) }; }
+  parsingFlags(): Flags { return { ...(this._pf ??= newFlags()) }; }
   invalidAt(): number { return this.parsingFlags().overflow; }
   creationData() {
     return { input: this._i, format: this._f, locale: this._locale, isUTC: this._isUTC, strict: this._strict };
@@ -477,6 +477,8 @@ Object.assign(hooks, {
   version: '2.31.0',
   fn: Moment.prototype,
   momentProperties: [] as string[],
+  /** For plugins that change `_d` themselves. Moment calls it after every change, this never does. */
+  updateOffset(date: Moment) { if (date._z) date._set(date._get()); },
   suppressDeprecationWarnings: false,
   deprecationHandler: null,
   defaultFormat: 'YYYY-MM-DDTHH:mm:ssZ',

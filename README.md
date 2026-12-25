@@ -8,7 +8,7 @@ Moment.js is in maintenance mode, and Temporal is now part of JavaScript. unmome
 safe to convert. The rest keeps working on a stand-in for Moment that is built on Temporal, with a `// TODO(unmoment):`
 comment that says why.
 
-- **82% of Moment calls became Temporal dates** in 24 projects it had never seen, and 90% no longer needed Moment.
+- **82% of Moment calls became Temporal dates** in 24 projects picked at random, and 92% no longer needed Moment.
 - **It keeps what your code does**, also for missing values, broken dates, clock changes and all of Moment's languages.
 - **It reads** JavaScript, TypeScript, JSX, and the scripts in Vue and Svelte files.
 
@@ -81,9 +81,10 @@ Then search for `TODO(unmoment)` to see what is left, and why. unmoment says so 
 
 | | Moment calls | Become Temporal dates | No longer need Moment |
 | --- | --- | --- | --- |
-| 19 open source projects, used to improve unmoment | 1,739 | 69% | 87% |
+| 19 open source projects, used to improve unmoment | 1,739 | 70% | 93% |
 | 19 more projects, used the same way later | 568 | 77% | 96% |
-| 24 projects picked at random afterwards | 1,729 | **82%** | **90%** |
+| 24 projects picked at random afterwards | 1,729 | **82%** | **92%** |
+| 39 projects that use a Moment plugin | 604 | 64% | 88% |
 
 The last column adds the calls that run on the stand-in. Those are still Moment-style objects in your code, only without
 Moment behind them. In projects that don't share Moment with something else (see below), it is 100%.
@@ -116,7 +117,7 @@ Run unmoment on the whole project at once, so that all files switch together. Us
 
 **Some projects still need Moment**, and unmoment leaves their imports alone and tells you why:
 
-- Moment plugins, such as `moment-range` or `moment-duration-format`, change Moment itself.
+- Moment plugins that aren't in the list below.
 - Libraries that pass Moment objects around or share its settings, such as `react-dates`, antd 4 and older,
   Material's Moment adapters, or Obsidian.
 - Files that load Moment with `define()` (AMD).
@@ -124,6 +125,19 @@ Run unmoment on the whole project at once, so that all files switch together. Us
 
 unmoment finds these through imports, `package.json` and installed packages. It can miss a library that isn't installed.
 If one of yours exchanges Moment objects with your code, use `--keep-moment`.
+
+**These plugins work without Moment.** unmoment changes their imports to a copy in `unmoment-runtime` that runs on
+Temporal, and your calls to them stay as they are:
+
+| Plugin | Import |
+| --- | --- |
+| `moment-range` | `unmoment-runtime/plugins/moment-range` |
+| `moment-duration-format` | `unmoment-runtime/plugins/moment-duration-format` |
+| `moment-business-days` | `unmoment-runtime/plugins/moment-business-days` |
+| `moment-precise-range-plugin` | `unmoment-runtime/plugins/moment-precise-range-plugin` |
+| `moment-jalaali` | `unmoment-runtime/plugins/moment-jalaali` |
+
+Each plugin's own tests give the same results there as with Moment.
 
 ## `--trust-types`
 

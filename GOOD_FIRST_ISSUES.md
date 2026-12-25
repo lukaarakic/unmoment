@@ -19,4 +19,4 @@ Larger:
 10. `.locale()` on a single date
 11. Custom Moment plugins, such as a project's own `moment.fn.toSqlDate`
 12. Convert expressions in Vue and Svelte templates
-13. A stand-in for popular plugins, such as `moment-range` and `moment-duration-format`
+13. More plugins that work without Moment, such as `moment-hijri` and `moment-recur` (add them in `packages/runtime/scripts/plugins.cjs`)
